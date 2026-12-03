@@ -5,6 +5,23 @@ import { buildRenderModel } from '../render/cvModel.js';
 import { cleanJD, jobTextWarnings } from '../intake/clean.js';
 import { loadJob, saveJob, recalibrateJobFit } from './store.js';
 import { ApplicationAnswers } from './ApplicationAnswers.js';
+import { qualificationCheck } from '../matching/requirements.js';
+
+const Q_CHIP = { met: ['good', 'Evidenced'], partial: ['stretch', 'Partly'], missing: ['bad', 'Not evidenced'] };
+function Qualifications({ job, cv, model }) {
+  const q = qualificationCheck(job.jdClean, cv, { model });
+  if (!q.items.length) return null;
+  const s = q.summary;
+  return html`<div class="panel"><div class="head"><h2>Basic qualifications</h2><span class="small muted">${s.requiredMet} of ${s.required} required evidenced${s.preferred ? ` · ${s.preferredMet} of ${s.preferred} preferred` : ''}</span></div><div class="body stack small">
+    <${Note} kind=${s.meetsAllBasic ? 'good' : 'warn'}>${s.meetsAllBasic ? 'Every required qualification has supporting evidence in your CV. AI screeners such as Workday HiredScore grade first on whether all basic qualifications are met.' : 'Some required qualifications have no clear evidence. AI screeners grade first on whether every basic qualification is met: bring forward real evidence, or treat it as an honest gap.'}<//>
+    ${q.items.map((i, n) => html`<div key=${n} class="evidence-row"><div><span class=${'chip ' + Q_CHIP[i.status][0]}>${Q_CHIP[i.status][1]}</span> <span class="muted">${i.kind}</span> · ${i.text}</div>
+      ${i.evidence ? html`<div class="muted">Evidence (${i.evidence.label}): ${i.evidence.text.length > 180 ? i.evidence.text.slice(0, 177) + '…' : i.evidence.text}</div>` : null}
+      ${i.status !== 'met' && i.missing.length ? html`<div class="muted">Not found in your CV: ${i.missing.slice(0, 8).join(', ')}</div>` : null}
+      ${i.notes.map(t => html`<div class=${/left out|Credential/.test(t) ? 'bad-ink' : 'muted'}>${t}</div>`)}
+    </div>`)}
+    <p class="muted">Matching is by wording. "Not evidenced" can mean your CV describes it differently: add a verified achievement in Master CV if you have the experience.</p>
+  </div></div>`;
+}
 
 export function masterRenderModel(cv) {
   return buildRenderModel(cv, { selection: { bullet_ids_in_order: Object.fromEntries(cv.experience.map(e => [e.id, e.bullets.filter(b => !b.placeholder).map(b => b.id)])) }, rewrites: [] });
@@ -54,6 +71,7 @@ export function AtsPanel({ job, cv, runs, onSave }) {
         <details><summary class="small">Why this term? See job text and evidence</summary><p class="small"><b>Job:</b> ${k.sources.join(' / ')}</p>${k.evidence.length ? k.evidence.map(e => html`<p class="small"><b>${e.label}:</b> ${e.text}</p>`) : html`<p class="small muted">If you have relevant experience under different wording, add a verified achievement in Master CV. Otherwise leave this as an honest gap.</p>`}</details></div>`) : html`<p>No action items among the detected terms. This is not a guarantee of eligibility or selection.</p>`}
       ${excluded.length ? html`<div class="small muted">Ignored terms: ${excluded.join(', ')}. <button class="btn ghost sm" disabled=${busy} onClick=${() => update({ atsExcludedTerms: [] })}>Restore ignored terms</button></div>` : null}
     </div></div>
+    <${Qualifications} job=${job} cv=${cv} model=${model} />
     <div class="grid-2"><div class="panel"><div class="head"><h2>Formatting & readability</h2></div><div class="body"><ul class="checks">${report.checks.map(c => html`<li class=${c.pass ? 'pass' : 'fail'}><b>${c.pass ? '✓' : 'Review'} ${c.label}</b><span class="muted small">${c.note}</span></li>`)}</ul><p class="small muted">${report.quantified.count}/${report.quantified.total} bullets contain a number. Useful outcomes need context; a number alone does not prove impact. No quota is applied.</p></div></div>
     <div class="panel"><div class="head"><h2>Screening requirements to verify</h2></div><div class="body"><p class="small">Some employers filter on application answers independently of CV keywords. These are possible requirements, not detected rejection rules.</p>${report.screening.length ? html`<ul class="small">${report.screening.map(s => html`<li>${s}</li>`)}</ul>` : html`<p class="small muted">No obvious screening lines detected. Still check the full application form.</p>`}<p class="small muted">Never change a truthful answer to bypass screening.</p></div></div></div>
     <${ApplicationAnswers} cv=${cv} screening=${report.screening} />
