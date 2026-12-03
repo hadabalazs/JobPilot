@@ -13,6 +13,12 @@ import { evaluate } from './report.js';
 const NEW_WORDING_RATIO = 0.6;
 /** Stock phrases recruiters read as template or AI text. Flagged as style notes, never blocking. */
 export const GENERIC_PHRASES = ['results-driven', 'results driven', 'spearheaded', 'leveraged', 'leveraging', 'synergy', 'synergies', 'dynamic', 'passionate', 'proven track record', 'cutting-edge', 'seamlessly', 'robust', 'go-getter', 'detail-oriented', 'team player', 'best-in-class', 'world-class', 'thought leader', 'game-changer', 'fast-paced', 'orchestrated', 'pivotal role', 'instrumental in', 'utilized', 'utilised'];
+/** Credentials and degrees: never addable by tailoring, even with confirmation — add real ones to the Master CV instead. */
+const CREDENTIAL_RX = /\b(PMP|PRINCE2|PSM(?:\s?I{1,3})?|CSM|PMI[- ]ACP|ITIL(?:\s?v?4)?|CISSP|SAFe\s(?:Agilist|SPC|POPM|RTE|Practitioner)|(?:AWS|Azure|Google Cloud)\s+Certified[\w\s-]{0,30}|MBA|MSc|BSc|Bachelor(?:'s)?\s+(?:degree|of\s+\w+)|Master(?:'s)?\s+(?:degree|of\s+\w+)|Ph\.?D)\b/g;
+export function newCredentials(text, cv) {
+  const cvText = JSON.stringify({ c: cv?.certifications, e: cv?.education, t: cv?.tailoring_context?.certifications }).toLowerCase();
+  return [...new Set(String(text || '').match(CREDENTIAL_RX) || [])].filter(c => !cvText.includes(c.toLowerCase().trim()));
+}
 const PLACEHOLDER_RX = /\[[^\]]{1,40}\]|\{\{?[^}]{1,40}\}?\}|\bX{2,}\b|\bTBD\b|\bN\/A\b|<[^>]{1,30}>/;
 export function genericPhrases(text) { const l = String(text || '').toLowerCase(); return GENERIC_PHRASES.filter(p => new RegExp(`(^|[^a-z-])${p.replace(/[-]/g, '[- ]?')}([^a-z-]|$)`).test(l)); }
 const words = s => String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
@@ -24,8 +30,10 @@ function newWordingRatio(before, after) {
 export function verifyQuestions(reason) {
   return String(reason || '').split(/(?:^|\s)(?=verify:)/i).filter(x => /^verify:/i.test(x.trim())).map(x => x.trim().replace(/^verify:\s*/i, '').trim()).filter(Boolean);
 }
-function flagsFor(text, allowedNumbers, knownNoun, original, enhance) {
+function flagsFor(text, allowedNumbers, knownNoun, original, enhance, cv) {
   const flags = [];
+  const creds = newCredentials(text, cv).filter(c => !String(original || '').toLowerCase().includes(c.toLowerCase()));
+  if (creds.length) flags.push({ level: 'forbidden', text: `Adds a credential your CV does not list: ${creds.join(', ')}. Tailoring can never add degrees or certifications; add real ones to your Master CV.` });
   const newNums = [...extractNumbers(text)].filter(n => !allowedNumbers.has(n));
   if (newNums.length) flags.push({ level: 'claim', text: `New number${newNums.length > 1 ? 's' : ''} not in your CV: ${newNums.join(', ')}` });
   const nouns = [...properNouns(text)].filter(pn => !knownNoun(pn));
@@ -37,7 +45,7 @@ function flagsFor(text, allowedNumbers, knownNoun, original, enhance) {
   if (enhance && ratio >= NEW_WORDING_RATIO) flags.push({ level: 'verify', text: `${Math.round(ratio * 100)}% new wording: check it still describes what you did` });
   return { flags, ratio };
 }
-const tierOf = flags => (flags.some(f => f.level === 'claim') ? 'new_claim' : flags.some(f => f.level === 'verify') ? 'verify' : 'supported');
+const tierOf = flags => (flags.some(f => f.level === 'claim' || f.level === 'forbidden') ? 'new_claim' : flags.some(f => f.level === 'verify') ? 'verify' : 'supported');
 
 /** @returns {Array<{id, kind, targetId, label, original, proposed, reason, questions, flags, tier, diff}>} */
 export function reviewItems(result, cv) {
@@ -49,20 +57,22 @@ export function reviewItems(result, cv) {
     const src = idx.bullets.get(w.bullet_id);
     if (!src) continue;
     const role = idx.roles.get(src.roleId);
-    const { flags } = flagsFor(w.text, bulletAllowedNumbers(src, idx), knownNoun, src.text, enhance);
+    const { flags } = flagsFor(w.text, bulletAllowedNumbers(src, idx), knownNoun, src.text, enhance, cv);
     items.push({ id: 'bullet:' + w.bullet_id, kind: 'bullet', targetId: w.bullet_id, label: role ? `${role.title} · ${role.employer}` : w.bullet_id, original: src.text, proposed: w.text, reason: w.reason || '', questions: verifyQuestions(w.reason), flags, tier: tierOf(flags), diff: diffWords(src.text, w.text) });
   }
   const sel = result?.selection || {};
   if (sel.summary_override) {
     const base = idx.summaries.get(sel.summary_variant_id) || [...idx.summaries.values()][0];
     const allText = [...idx.summaries.values()].map(s => s.text).join(' ') + ' ' + [...idx.bullets.values()].map(b => b.text).join(' ');
-    const { flags } = flagsFor(sel.summary_override, extractNumbers(allText), knownNoun, allText, enhance);
+    const { flags } = flagsFor(sel.summary_override, extractNumbers(allText), knownNoun, allText, enhance, cv);
     items.push({ id: 'summary', kind: 'summary', targetId: null, label: 'Profile summary', original: base?.text || '', proposed: sel.summary_override, reason: '', questions: [], flags, tier: tierOf(flags), diff: diffWords(base?.text || '', sel.summary_override) });
   }
   const cvSkills = new Set((cv.skills?.groups || []).flatMap(g => (g.items || []).map(i => String(i).toLowerCase().trim())));
   for (const sk of sel.skills_selected || []) {
     if (cvSkills.has(String(sk).toLowerCase().trim())) continue;
-    items.push({ id: 'skill:' + String(sk).toLowerCase().trim(), kind: 'skill', targetId: sk, label: 'Skills', original: '', proposed: sk, reason: '', questions: [], flags: [{ level: 'verify', text: 'Not in your Master CV skills' }], tier: 'verify', diff: [{ type: 'added', text: sk }] });
+    const cred = newCredentials(sk, cv);
+    const flags = cred.length ? [{ level: 'forbidden', text: `"${sk}" is a credential your CV does not list. Tailoring can never add it.` }] : [{ level: 'verify', text: 'Not in your Master CV skills' }];
+    items.push({ id: 'skill:' + String(sk).toLowerCase().trim(), kind: 'skill', targetId: sk, label: 'Skills', original: '', proposed: sk, reason: '', questions: [], flags, tier: tierOf(flags), diff: [{ type: 'added', text: sk }] });
   }
   return items;
 }
@@ -98,8 +108,8 @@ export function applyDecisions(original, decisions = {}) {
 /** Live check of the user's own edit: returns flags for the edited text against the original source. */
 export function checkEdit(item, text, cv) {
   const idx = indexCV(cv);
-  if (item.kind === 'bullet') { const src = idx.bullets.get(item.targetId); return src ? flagsFor(text, bulletAllowedNumbers(src, idx), nounChecker(cv), src.text, true).flags : []; }
-  if (item.kind === 'summary') { const all = [...idx.summaries.values()].map(s => s.text).join(' ') + ' ' + [...idx.bullets.values()].map(b => b.text).join(' '); return flagsFor(text, extractNumbers(all), nounChecker(cv), all, true).flags; }
+  if (item.kind === 'bullet') { const src = idx.bullets.get(item.targetId); return src ? flagsFor(text, bulletAllowedNumbers(src, idx), nounChecker(cv), src.text, true, cv).flags : []; }
+  if (item.kind === 'summary') { const all = [...idx.summaries.values()].map(s => s.text).join(' ') + ' ' + [...idx.bullets.values()].map(b => b.text).join(' '); return flagsFor(text, extractNumbers(all), nounChecker(cv), all, true, cv).flags; }
   return [];
 }
 
@@ -148,6 +158,9 @@ export function defendQuestions(run, cv) {
 /** Recompute the effective result and report after a decision. Pure: the caller saves the returned run. */
 export function decide(run, cv, settings, itemId, decision) {
   const originalResult = run.originalResult || run.result;
+  const item = reviewItems(originalResult, cv).find(i => i.id === itemId);
+  if (decision?.status === 'accepted' && item?.flags.some(f => f.level === 'forbidden')) throw new Error('A credential cannot be added by tailoring. Edit it out or keep your original.');
+  if (decision?.status === 'edited' && item && checkEdit(item, decision.text, cv).some(f => f.level === 'forbidden')) throw new Error('Your edit adds a credential your Master CV does not list. Add real credentials to the Master CV first.');
   const decisions = { ...(run.decisions || {}) };
   if (decision) decisions[itemId] = { ...decision, at: new Date().toISOString() }; else delete decisions[itemId];
   const result = applyDecisions(originalResult, decisions);

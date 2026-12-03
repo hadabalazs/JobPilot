@@ -17,7 +17,7 @@ test('Tailor preserves strict mode with evidence-informed prompt and enhancement
     const enhanced = buildRequest(job, cv, settings, { mode: 'enhance', includeCover: true });
     assert.equal(p.prepare(normal).promptVersion, 'tailor_v4');
     assert.equal(p.prepare(normal).promptText, kind === 'manual' ? original.render(normal) : original.userText(normal));
-    assert.equal(p.prepare(enhanced).promptVersion, 'enhance_v4');
+    assert.equal(p.prepare(enhanced).promptVersion, 'enhance_v5');
     assert.ok(p.prepare(enhanced).promptText.includes('Tailor & enhance'));
     assert.equal(p.ingest(enhanced, JSON.stringify(GOOD_RESULT(job.id))).result.tailoringMode, 'enhance');
     const forged = { ...GOOD_RESULT(job.id), tailoringMode: 'enhance' };
@@ -68,7 +68,7 @@ test('Browser: saving and backfilling cannot auto-approve an enhanced draft', as
   const testJob = { ...job, id: 'enhance-' + Date.now() };
   const req = buildRequest(testJob, cv, settings, { mode: 'enhance' });
   const { run } = await saveRun({ job: testJob, cv, settings, provider, req, result: GOOD_RESULT(testJob.id) });
-  assert.equal(run.accepted, false); assert.equal(run.promptVersion, 'enhance_v4');
+  assert.equal(run.accepted, false); assert.equal(run.promptVersion, 'enhance_v5');
   await backfillBestRunIds();
   assert.ok(!(await db.get('jobs', testJob.id)).bestRunId);
 });

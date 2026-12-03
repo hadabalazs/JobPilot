@@ -27,18 +27,18 @@ function Card({ item, decision, run, cv, settings, job, onSaved }) {
     <div class="suggestion-head"><${Chip} kind=${kind}>${label}<//> <span class="small muted">${item.label}</span>${decision ? html` <${Chip} kind=${decision.status === 'rejected' ? '' : 'info'}>${STATUS[decision.status]}<//>` : null}</div>
     ${decision?.status === 'edited' ? html`<div>${decision.text}</div>` : decision?.status === 'rejected' ? html`<div class="muted small">${item.kind === 'skill' ? `"${item.proposed}" left out.` : 'Your original wording is used.'}</div>` : item.kind === 'skill' ? html`<div><mark class="diff-add">${item.proposed}</mark></div>` : html`<${Diff} parts=${item.diff} />`}
     ${item.reason && !decision ? html`<div class="small muted">Why: ${item.reason}</div>` : null}
-    ${!decision && (item.flags.length || item.questions.length) ? html`<ul class="small flags">${item.flags.map(f => html`<li class=${f.level === 'claim' ? 'bad-ink' : f.level === 'style' ? 'muted' : ''}>${f.text}</li>`)}${item.questions.map(q => html`<li><b>Answer before accepting:</b> ${q}</li>`)}</ul>` : null}
+    ${!decision && (item.flags.length || item.questions.length) ? html`<ul class="small flags">${item.flags.map(f => html`<li class=${f.level === 'claim' || f.level === 'forbidden' ? 'bad-ink' : f.level === 'style' ? 'muted' : ''}>${f.text}</li>`)}${item.questions.map(q => html`<li><b>Answer before accepting:</b> ${q}</li>`)}</ul>` : null}
     ${editing ? html`<div class="stack" style="gap:6px">
         <textarea value=${text} onInput=${e => setText(e.target.value)} style="min-height:80px" aria-label="Edit suggestion"></textarea>
-        ${live.length ? html`<ul class="small flags">${live.map(f => html`<li class=${f.level === 'claim' ? 'bad-ink' : ''}>${f.text}</li>`)}</ul>` : html`<div class="small muted">Nothing new compared with your CV.</div>`}
+        ${live.length ? html`<ul class="small flags">${live.map(f => html`<li class=${f.level === 'claim' || f.level === 'forbidden' ? 'bad-ink' : ''}>${f.text}</li>`)}</ul>` : html`<div class="small muted">Nothing new compared with your CV.</div>`}
         ${live.some(f => f.level === 'claim') ? html`<label class="small"><input type="checkbox" checked=${sure} onChange=${e => setSure(e.target.checked)} /> These figures are true and I can explain them in an interview</label>` : null}
-        <div class="actions"><button class="btn primary sm" disabled=${busy || !text.trim() || (live.some(f => f.level === 'claim') && !sure)} onClick=${() => save({ status: 'edited', text: text.trim() })}>Save my version</button><button class="btn ghost sm" onClick=${() => setEditing(false)}>Cancel</button></div>
+        <div class="actions"><button class="btn primary sm" disabled=${busy || !text.trim() || live.some(f => f.level === 'forbidden') || (live.some(f => f.level === 'claim') && !sure)} onClick=${() => save({ status: 'edited', text: text.trim() })}>Save my version</button><button class="btn ghost sm" onClick=${() => setEditing(false)}>Cancel</button></div>
       </div>`
     : decision ? html`<div class="actions"><button class="btn ghost sm" disabled=${busy} onClick=${() => save(null)}>Undo</button>${item.kind !== 'skill' ? html`<button class="btn ghost sm" onClick=${() => setEditing(true)}>Edit</button>` : null}</div>`
     : html`<div class="stack" style="gap:6px">
-        ${item.tier === 'new_claim' ? html`<label class="small"><input type="checkbox" checked=${sure} onChange=${e => setSure(e.target.checked)} /> This is true and I can explain it in an interview</label>` : null}
+        ${item.tier === 'new_claim' && !item.flags.some(f => f.level === 'forbidden') ? html`<label class="small"><input type="checkbox" checked=${sure} onChange=${e => setSure(e.target.checked)} /> This is true and I can explain it in an interview</label>` : null}
         <div class="actions">
-          <button class="btn sm" disabled=${busy || (item.tier === 'new_claim' && !sure)} onClick=${() => save({ status: 'accepted' })}>Accept</button>
+          ${item.flags.some(f => f.level === 'forbidden') ? null : html`<button class="btn sm" disabled=${busy || (item.tier === 'new_claim' && !sure)} onClick=${() => save({ status: 'accepted' })}>Accept</button>`}
           ${item.kind !== 'skill' ? html`<button class="btn ghost sm" onClick=${() => { setText(item.proposed); setEditing(true); }}>Edit</button>` : null}
           <button class="btn ghost sm" disabled=${busy} onClick=${() => save({ status: 'rejected' })}>${item.kind === 'skill' ? 'Leave out' : 'Keep my original'}</button>
         </div></div>`}

@@ -1,6 +1,13 @@
 # Current implementation and release state
 
-Updated 4 December 2026. Source: **0.24.0**. Last verified frontend: **0.19.0**.
+Updated 4 December 2026. Source: **0.25.0**. Last verified frontend: **0.19.0**.
+
+## Qualification check and stricter enhancement (0.25.0)
+
+- **Basic qualifications** panel (job → ATS): each required and preferred line of the posting is matched to the strongest evidence in the Master CV (bullets, competencies, skills, credentials, tailoring context), with years of experience computed from role dates (overlaps counted once, side projects excluded). Flags evidence that exists in the Master CV but is left out of the selected CV version, credentials you do not hold (an "or" list is met by any one; a higher degree counts as partial), and shows whether all basic qualifications are evidenced.
+- New prompt `enhance_v5` (v4 frozen): the model never writes a figure the source lacks, not even an estimate; it asks for it with a Verify question instead. Research found AI-chosen round numbers are the most common fabrication.
+- Credentials and degrees can never be added by tailoring: a suggestion or skill that introduces one is shown as blocked, cannot be accepted, and an edit that adds one is refused (enforced in `decide`, not only the UI).
+- Node harness 184/184. Browser acceptance not performed here.
 
 ## Suggestion review and screening readiness (0.24.0)
 
@@ -54,7 +61,7 @@ Settings menu groups Master CV, app settings and sign-out. Mobile navigation occ
 
 ## Verification
 
-The Node harness reports 177/177 and the cloud/review/status/exclusion Node suite reports 25/25. Some historical harness cases require a browser and return early under Node; a Node pass does not establish browser/IndexedDB visual acceptance. Runtime packaging checks syntax, imports, offline paths and ZIP integrity.
+The Node harness reports 184/184 and the cloud/review/status/exclusion Node suite reports 25/25. Some historical harness cases require a browser and return early under Node; a Node pass does not establish browser/IndexedDB visual acceptance. Runtime packaging checks syntax, imports, offline paths and ZIP integrity.
 
 ## Remaining release acceptance
 
