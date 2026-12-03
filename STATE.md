@@ -1,6 +1,13 @@
 # Current implementation and release state
 
-Updated 4 December 2026. Source: **0.25.0**. Last verified frontend: **0.19.0**.
+Updated 4 December 2026. Source: **0.26.0** (merged, not deployed). Last verified frontend: **0.19.0**.
+
+## Employer watchlist (0.26.0, not deployed)
+
+- New **Watchlist** page (`#/watchlist`): watch employers' own public job feeds on Greenhouse, Lever and SmartRecruiters, read from the browser (key-less, CORS-open APIs; no scraping, no login, no JobPilot server). Add employers by careers link or from 10 suggested employers verified on 4 Dec 2026 to have UAE roles.
+- Roles in the watched locations are listed; those matching the title filters come first ("Matching your titles"), the rest under "All roles in your locations". Red-flag chips reuse `jobRedFlags`. Add to Inbox goes through the normal `prepareJobImport` validation and de-duplication (source `watchlist`, channel `career_site`); SmartRecruiters descriptions are fetched only when added. Dismiss/Undo per role. Auto-check when the last check is older than 12 hours. Editable title/exclude/location filters. Accenture and Halian always excluded. Never tailors or applies.
+- Held back from deployment at the user's request so they can review it first.
+- Node harness 190/190. Browser acceptance not performed here.
 
 ## Deployment correction (4 Dec 2026)
 
@@ -65,7 +72,7 @@ Settings menu groups Master CV, app settings and sign-out. Mobile navigation occ
 
 ## Verification
 
-The Node harness reports 184/184 and the cloud/review/status/exclusion Node suite reports 25/25. Some historical harness cases require a browser and return early under Node; a Node pass does not establish browser/IndexedDB visual acceptance. Runtime packaging checks syntax, imports, offline paths and ZIP integrity.
+The Node harness reports 190/190 and the cloud/review/status/exclusion Node suite reports 25/25. Some historical harness cases require a browser and return early under Node; a Node pass does not establish browser/IndexedDB visual acceptance. Runtime packaging checks syntax, imports, offline paths and ZIP integrity.
 
 ## Remaining release acceptance
 
