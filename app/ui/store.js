@@ -11,6 +11,9 @@ import { getProvider } from '../providers/registry.js';
 import { evaluate, feedbackPrompt } from '../guardrails/report.js';
 import { estimateCost, monthKey, monthlyTotal } from '../providers/cost.js';
 import { transition } from '../tracker/pipeline.js';
+import { parseConnectionsCsv, mergeContacts } from '../network/contacts.js';
+import { followUpSentEvent, outreachSentEvent } from '../tracker/followUp.js';
+import { buildOutreachPrompt, parseOutreachResponse } from '../network/outreach.js';
 import * as batchPrompt from '../prompts/batch_v3.js';
 import { extractJSON } from '../providers/parse.js';
 import { mergeUsage } from '../providers/tailorRun.js';
@@ -31,6 +34,39 @@ export const loadEvents = jobId => (jobId ? db.listBy('events', 'jobId', jobId) 
 export const loadUsage = () => db.list('usageLog');
 export const loadReviewSuggestions = async jobId => (await db.list('reviewQueue')).filter(x => x.jobId === jobId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 export { db };
+
+/** Contacts stay in this browser's IndexedDB only. They are never sent to Supabase or any provider. */
+export const loadContacts = () => db.list('contacts');
+export const saveContact = c => db.put('contacts', { ...c, updatedAt: nowIso() });
+export const clearContacts = () => db.clearStore('contacts');
+export async function importConnections(text) {
+  const parsed = parseConnectionsCsv(text);
+  if (parsed.error) throw new Error(parsed.error);
+  if (!parsed.contacts.length) throw new Error('No connections found in that file.');
+  const merged = mergeContacts(await loadContacts(), parsed.contacts);
+  if (merged.upserts.length) await db.putMany('contacts', merged.upserts);
+  return { ...merged, skipped: parsed.skipped, total: parsed.contacts.length };
+}
+export const setJobChannel = (job, channel) => saveJob({ ...job, channel: channel || '' });
+export const logFollowUp = (job, opts) => db.put('events', followUpSentEvent(job, opts));
+export const logOutreach = (job, opts) => db.put('events', outreachSentEvent(job, opts));
+
+/** Optional AI polish of an outreach draft. The result is only a draft; the user sends it themselves. */
+export async function runOutreachDraft({ kind, format, job, contact, cv, settings, providerId = settings.activeProviderId, signal }) {
+  const provider = activeProvider(settings, providerId);
+  if (provider.kind === 'manual' || !provider.runText) throw new Error('Copy the prompt into your AI chat and paste the reply below, or set up an API provider in App settings.');
+  const spent = monthlyTotal(await loadUsage());
+  if (settings.monthlyCapUsd && spent >= settings.monthlyCapUsd) throw new Error(`Monthly cap reached ($${spent.toFixed(2)} ≥ $${settings.monthlyCapUsd}).`);
+  const { system, promptText } = buildOutreachPrompt({ kind, format, job, contact, cv });
+  const out = await provider.runText({ system, promptText, signal, jsonMode: 'json_object' });
+  if (out.usage) {
+    const profile = (settings.providers || []).find(p => p.id === provider.id);
+    await db.put('usageLog', { id: ulid(), month: monthKey(), providerId: provider.id, costUsd: estimateCost(out.usage, profile?.pricing), usage: out.usage, kind: 'outreach' });
+  }
+  const parsed = parseOutreachResponse(out.raw, cv);
+  if (!parsed.ok) throw new Error(parsed.error);
+  return parsed;
+}
 
 export function createJobRecord({ raw, title, company, location, source = 'paste', sourceUrl = '', notes = '', links = [], postingAgeText = '', postedAt = '', sourcedAt = '' }, cv) {
   const jdClean = cleanJD(raw);

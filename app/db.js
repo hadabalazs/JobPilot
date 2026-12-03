@@ -46,6 +46,8 @@ export const put = (store, value) => tx(store, 'readwrite', os => os.put(value))
 export const del = (store, key) => tx(store, 'readwrite', os => os.delete(key));
 export const list = (store) => tx(store, 'readonly', os => os.getAll());
 export const listBy = (store, index, value) => tx(store, 'readonly', os => os.index(index).getAll(value));
+/** Many rows in one transaction (e.g. a few thousand imported contacts). */
+export const putMany = (store, rows) => tx(store, 'readwrite', os => { for (const r of rows) os.put(r); }).then(() => rows);
 export const clearStore = (store) => tx(store, 'readwrite', os => os.clear());
 
 export const getMeta = (key, fallback = null) => get('meta', key).then(r => (r ? r.value : fallback));
