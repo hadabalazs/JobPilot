@@ -3,6 +3,7 @@ import { html, toast } from './components.js';
 import { isUntailored } from '../cloud/reviewStatus.js';
 import { swipeDirection, matchingJob } from '../cloud/review.js';
 import { importJobs, loadJobs } from './store.js';
+import { jobRedFlags, FLAG_CHIP } from '../intake/redFlags.js';
 
 const date = value => value ? new Date(value).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}) : 'Date unknown';
 const safeUrl = value => { try { const url=new URL(value); return ['https:','http:'].includes(url.protocol) ? url.href : null; } catch { return null; } };
@@ -38,7 +39,7 @@ export function Discover({queue,view='discover',jobs=[],cv,refresh,navigate}) {
       ${undo ? html`<button class="btn sm ghost" disabled=${disabled} onClick=${()=>decide(undo.row,undo.previous,true)}>Undo</button>` : null}</div>
     ${view==='discover' ? html`<div class="swipe-stage">
       ${unseen.length ? html`<p class="muted small swipe-count">← Archive · Swipe to select →</p>
-        <${SwipeCard} key=${unseen[0].id} row=${unseen[0]} disabled=${disabled} onDecide=${decision=>decide(unseen[0],decision)} />`
+        <${SwipeCard} key=${unseen[0].id} row=${unseen[0]} cv=${cv} disabled=${disabled} onDecide=${decision=>decide(unseen[0],decision)} />`
       : html`<div class="review-empty"><div class="empty-symbol">✓</div><h2>${loading ? 'Finding your matches…' : feed.jobs.length ? 'You’re all caught up.' : 'Your next chapter starts here.'}</h2>
         <p class="muted">${feed.jobs.length ? 'Your selected jobs are waiting in Selected. New recommendations will appear here after the next search.' : 'The daily search runs at 9 am Dubai time. New matches will arrive here ready to swipe.'}</p>
         ${saved.length ? html`<button class="btn primary" onClick=${()=>navigate('#/saved')}>Review ${saved.length} selected job${saved.length===1?'':'s'}</button>` : null}</div>`}
@@ -55,7 +56,12 @@ export function Discover({queue,view='discover',jobs=[],cv,refresh,navigate}) {
   </div>`;
 }
 
-function SwipeCard({row,disabled,onDecide}) {
+function FlagChips({ job, cv }) {
+  const flags = jobRedFlags(job, cv);
+  return flags.length ? html`<div class="flag-list">${flags.map(f => html`<p class="small"><span class=${'chip ' + FLAG_CHIP[f.level][0]}>${FLAG_CHIP[f.level][1]}</span> ${f.text}</p>`)}</div>` : null;
+}
+
+function SwipeCard({row,disabled,onDecide,cv}) {
   const [offset,setOffset] = useState(0); const start = useRef(null);
   const job=row.job;
   const down=e=> { if(disabled || e.button!==0 || e.target.closest('a,button,summary,details')) return; start.current={x:e.clientX,y:e.clientY,width:e.currentTarget.clientWidth}; e.currentTarget.setPointerCapture(e.pointerId); };
@@ -67,6 +73,7 @@ function SwipeCard({row,disabled,onDecide}) {
     <div class="swipe-card-top"><div class="company-mark">${(job.company || 'J').slice(0,2).toUpperCase()}</div><span class="chip good">Daily match</span></div>
     <div class="swipe-card-content" tabindex="0" role="region" aria-label="Job information"><p class="eyebrow">${job.company}</p><h2>${job.title}</h2><p class="muted">${job.location}</p>
     <p class="small muted">${job.postedAt ? 'Posted '+date(job.postedAt) : job.postingAgeText || 'Posting date unknown'}</p>
+    <${FlagChips} job=${job} cv=${cv} />
     <div class="fit-notes"><h3>Why it’s on your radar</h3><p>${job.notes || 'Selected by your daily job search. Review the role details to decide whether it fits.'}</p></div>
     <details><summary>Read the job details</summary><p class="job-description">${job.raw || job.description}</p>
       ${(job.links || []).filter(l=>safeUrl(l.url)).map(l=>html`<p><a href=${safeUrl(l.url)} target="_blank" rel="noopener noreferrer">${l.label || 'Application link'} ↗</a></p>`)}</details>

@@ -17,7 +17,7 @@ test('Tailor preserves strict mode with evidence-informed prompt and enhancement
     const enhanced = buildRequest(job, cv, settings, { mode: 'enhance', includeCover: true });
     assert.equal(p.prepare(normal).promptVersion, 'tailor_v4');
     assert.equal(p.prepare(normal).promptText, kind === 'manual' ? original.render(normal) : original.userText(normal));
-    assert.equal(p.prepare(enhanced).promptVersion, 'enhance_v3');
+    assert.equal(p.prepare(enhanced).promptVersion, 'enhance_v4');
     assert.ok(p.prepare(enhanced).promptText.includes('Tailor & enhance'));
     assert.equal(p.ingest(enhanced, JSON.stringify(GOOD_RESULT(job.id))).result.tailoringMode, 'enhance');
     const forged = { ...GOOD_RESULT(job.id), tailoringMode: 'enhance' };
@@ -36,15 +36,18 @@ test('Enhanced skill proposals render but require review; original mode still bl
   assert.equal(model.skills[0].items[0], 'Cross-team delivery coordination');
   assert.ok(renderCvHtml(model, '', { highlightSkills: true }).includes('skills tailored'));
 });
-test('Enhanced mode still catches invented metrics and unknown IDs', async () => {
+test('Enhanced mode still catches invented metrics (as decisions you must make) and unknown IDs (hard)', async () => {
   const cv = await loadCV();
   const result = { ...GOOD_RESULT(job.id), tailoringMode: 'enhance' };
   result.rewrites[0].text = 'Delivered 98765 projects.';
   result.selection.bullet_ids_in_order.exp_bank.push('invented-id');
   const report = evaluate(result, cv);
   assert.ok(!report.passed);
-  assert.ok(report.hardFailures.some(x => x.includes('98765')));
+  assert.ok(!report.hardFailures.some(x => x.includes('98765')));
+  assert.ok(report.confirmations.some(x => x.includes('98765')));
   assert.ok(report.hardFailures.some(x => x.includes('invented-id')));
+  const strict = evaluate({ ...result, tailoringMode: 'tailor' }, cv);
+  assert.ok(strict.hardFailures.some(x => x.includes('98765')));
 });
 test('Enhanced API run uses enhancement prompt and marks result for review', async () => {
   const cv = await loadCV(); const calls = [];
@@ -65,7 +68,7 @@ test('Browser: saving and backfilling cannot auto-approve an enhanced draft', as
   const testJob = { ...job, id: 'enhance-' + Date.now() };
   const req = buildRequest(testJob, cv, settings, { mode: 'enhance' });
   const { run } = await saveRun({ job: testJob, cv, settings, provider, req, result: GOOD_RESULT(testJob.id) });
-  assert.equal(run.accepted, false); assert.equal(run.promptVersion, 'enhance_v3');
+  assert.equal(run.accepted, false); assert.equal(run.promptVersion, 'enhance_v4');
   await backfillBestRunIds();
   assert.ok(!(await db.get('jobs', testJob.id)).bestRunId);
 });
