@@ -41,7 +41,7 @@ export function MasterCv({ cv, refresh }) {
     ${!cv && !builder && !pending ? html`<div class="empty"><h2>No master CV yet</h2><p>Two ways in: import an existing <code>cv_master.json</code> (a v1 file is migrated here in your browser with a fact-count check), or paste your CV as plain text and let the AI structure it once — free, same copy-paste loop as tailoring.</p><button class="btn primary" onClick=${() => setBuilder(true)}>Build one from my CV text</button></div>` : !cv ? null : html`
       <${TailoringContext} cv=${cv} refresh=${refresh} />
       <div class="grid-2">
-        <div class="panel"><div class="head"><h2>${cv.identity.full_name}</h2><span class="muted small">${cv.identity.headline}</span></div><div class="body">
+        <div class="panel"><div class="head"><h2>${cv.identity.full_name}</h2><span class="muted small">${cv.identity.headline}${(cv.identity.headline_options || []).length ? ` · also: ${cv.identity.headline_options.join(', ')}` : ''}</span></div><div class="body">
           <dl class="kv">${Object.entries(counts).map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl></div></div>
         <div class="panel"><div class="head"><h2>Competencies</h2></div><div class="body small">${cv.competencies.map(c => html`<div style="margin-bottom:6px"><b>${c.label}</b> <span class="mono muted">${c.id}</span><div class="muted">${(c.aliases || []).join(' · ')}</div></div>`)}</div></div>
       </div>

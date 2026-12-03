@@ -1,6 +1,7 @@
 /** Local diagnostics, not an employer's ATS score or hiring prediction. */
 import { sectionWeights } from './keywords.js';
 import { cleanJD } from '../intake/clean.js';
+import { languagesOf, headlineOptionsOf } from '../schemas/cv_master.js';
 const STOP = new Set('a an the and or of to in on for with at by from as is are be will you your our we this that these those it its their they them can may must should have has had not no than more most very into over under about across within without per each all any some such other also etc including includes include ability able strong excellent good great proven experience experienced years year skills skill knowledge working work team teams role roles business company candidate ideal required requirement requirements responsibilities responsibility responsible ensure ensuring deliver delivering drive driving manage managing lead leading build building help helping join looking seeking opportunity opportunities environment organisation organization plus who what when where preferred desirable essential qualifications benefits degree'.split(' '));
 const TERMS = [
   [/\b(jira|confluence|azure devops|ms project|microsoft project|monday\.com|asana|smartsheet|servicenow|sap|salesforce|tableau|power ?bi|looker|sql|python|excel|miro|figma|slack|planview|rally|trello|notion|sharepoint|workday|kubernetes|docker|aws|java|javascript|typescript|react|snowflake|airflow)\b/gi, 'tool'],
@@ -65,7 +66,7 @@ export function renderedZones(model) {
   return {
     summary: model.summary || '',
     skills: (model.skills || []).flatMap(g => [g.label, ...(g.items || [])]).join('\n'),
-    experience: (model.experience || []).flatMap(e => [e.title, e.employer, e.context || '', ...(e.bullets || []).map(b => b.text)]).join('\n'),
+    experience: [...(model.experience || []), ...(model.projects || [])].flatMap(e => [e.title, e.employer, e.context || '', ...(e.bullets || []).map(b => b.text)]).join('\n'),
     rest: [model.identity?.headline, model.identity?.location,
       ...(model.education || []).map(e => e.degree + ' ' + e.institution),
       ...(model.certifications || []).map(c => c.name + ' ' + (c.issuer || '')),
@@ -77,7 +78,7 @@ export function renderedZones(model) {
 export function masterEvidence(cv) {
   if (!cv) return [];
   return [
-    { label: 'Headline', text: cv.identity?.headline || '' },
+    ...headlineOptionsOf(cv).map(text => ({ label: 'Headline', text })),
     { label: 'Location', text: cv.identity?.location || '' },
     ...(cv.summary_variants || []).map(s => ({ label: 'Summary', text: s.text })),
     ...(cv.skills?.groups || []).flatMap(g => (g.items || []).map(text => ({ label: 'Skills: ' + g.label, text }))),
@@ -90,7 +91,7 @@ export function masterEvidence(cv) {
     ]),
     ...(cv.education || []).map(e => ({ label: 'Education', text: e.degree + ' ' + e.institution })),
     ...(cv.certifications || []).map(c => ({ label: 'Certification', text: c.name + ' ' + (c.issuer || '') })),
-    ...(cv.identity?.languages || []).map(l => ({ label: 'Language', text: typeof l === 'string' ? l : l.name + ' ' + (l.level || '') })),
+    ...languagesOf(cv).map(l => ({ label: 'Language', text: l.name + ' ' + (l.level || '') })),
   ].filter(e => e.text);
 }
 export function screeningRequirements(jd) {
@@ -101,6 +102,7 @@ export function plainCvText(model) {
   return [i.full_name, i.headline, [i.location, i.email, i.phone, ...(i.links || []).map(l => l.url), i.linkedin].filter(Boolean).join(' · '),
     'SUMMARY', model.summary, 'SKILLS', ...(model.skills || []).map(g => g.label + ': ' + g.items.join(', ')),
     'WORK EXPERIENCE', ...(model.experience || []).flatMap(e => [e.title + ' — ' + e.employer, [e.location, e.dates].filter(Boolean).join(' · '), e.context, ...e.bullets.map(b => '• ' + b.text)]),
+    ...((model.projects || []).length ? ['PROJECTS', ...model.projects.flatMap(e => [e.title + ' — ' + e.employer, e.dates, e.context, ...e.bullets.map(b => '• ' + b.text)])] : []),
     'EDUCATION', ...(model.education || []).map(e => [e.degree, e.institution, e.start, e.end].filter(Boolean).join(' — ')),
     'CERTIFICATIONS', ...(model.certifications || []).map(c => [c.name, c.issuer, c.year].filter(Boolean).join(' — ')),
     'LANGUAGES', ...(model.languages || []).map(l => typeof l === 'string' ? l : l.name + (l.level ? ' — ' + l.level : '')),

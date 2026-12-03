@@ -66,3 +66,36 @@ test('shortReason skips the reason when it just repeats the keywords', async () 
   const b = shortReason({ keywords: [], reason: 'surfaces the mentoring requirement', ratio: 0.1 });
   assert.ok(b.includes('surfaces the mentoring requirement'));
 });
+
+test('render model uses the chosen confirmed headline, else the default', async () => {
+  const { buildRenderModel } = await import('../app/render/cvModel.js');
+  const cv = await loadCV(); cv.identity.headline_options = ['Technical Project Manager'];
+  const r = GOOD_RESULT('j');
+  assert.equal(buildRenderModel(cv, { ...r, selection: { ...r.selection, headline: 'technical project manager' } }).identity.headline, 'Technical Project Manager');
+  assert.equal(buildRenderModel(cv, { ...r, selection: { ...r.selection, headline: 'Invented Title' } }).identity.headline, cv.identity.headline);
+  assert.equal(buildRenderModel(cv, r).identity.headline, cv.identity.headline);
+});
+test('side projects render under Projects without fake dates, not as employment', async () => {
+  const { buildRenderModel } = await import('../app/render/cvModel.js');
+  const { renderCvHtml } = await import('../app/render/cvHtml.js');
+  const { plainCvText } = await import('../app/matching/ats.js');
+  const cv = await loadCV(); cv.experience.push({ id: 'exp_side_geo', employer: 'GeoLearn', title: 'Solo developer', location: '', start: '', end: null, industry: 'side project', context: '', kind: 'side_project', bullets: [{ id: 'b_side_geo_01', text: 'Shipped an iOS quiz app.', metrics: {} }] });
+  const m = buildRenderModel(cv, GOOD_RESULT('j'));
+  assert.ok(!m.experience.some(e => e.id === 'exp_side_geo'));
+  const p = m.projects.find(e => e.id === 'exp_side_geo');
+  assert.ok(p); assert.equal(p.dates, ''); assert.equal(p.title, 'GeoLearn'); assert.equal(p.employer, 'Solo developer');
+  const html = renderCvHtml(m, '');
+  assert.ok(html.indexOf('<h2>Projects</h2>') > html.indexOf('<h2>Work Experience</h2>'));
+  assert.ok(!html.includes('Present – Present'));
+  assert.ok(plainCvText(m).includes('PROJECTS'));
+});
+test('languages stored as a skills group render as Languages and never as skills', async () => {
+  const { buildRenderModel } = await import('../app/render/cvModel.js');
+  const cv = await loadCV(); cv.identity.languages = []; cv.skills.groups.push({ label: 'languages', items: ['Hungarian (native)', 'English (C1+)', 'German (B2)'] });
+  const r = GOOD_RESULT('j');
+  const m = buildRenderModel(cv, { ...r, selection: { ...r.selection, skills_selected: ['Scrum', 'German (B2)'] } });
+  assert.deepEqual(m.languages.map(l => l.name), ['Hungarian', 'English', 'German']);
+  assert.equal(m.languages[1].level, 'C1+');
+  assert.ok(!m.skills.some(g => /languages/i.test(g.label)));
+  assert.ok(!m.skills.flatMap(g => g.items).includes('German (B2)'));
+});

@@ -91,9 +91,10 @@ export async function buildPdfBlob(model) {
 
   if (model.skills.length) { heading('Skills'); for (const g of model.skills) para(`${g.label}: ${(g.items || []).join(', ')}`, { gap: 4 }); y += 4; }
 
-  if (model.experience.length) {
-    heading('Work Experience');
-    for (const e of model.experience) {
+  const roleBlock = (title, list) => {
+    if (!list.length) return;
+    heading(title);
+    for (const e of list) {
       // Reserve the right date column before wrapping the left metadata. This
       // makes overflow impossible even for a long company, city or role title.
       setStyle(9.5, 'normal', MUTED);
@@ -116,7 +117,9 @@ export async function buildPdfBlob(model) {
       for (const b of e.bullets) bullet(b.text);
       y += 4;
     }
-  }
+  };
+  roleBlock('Work Experience', model.experience || []);
+  roleBlock('Projects', model.projects || []);
   if (model.education.length) { heading('Education'); for (const e of model.education) para(`${e.degree}  ·  ${e.institution}${e.end ? `  (${e.start ? e.start + '–' : ''}${e.end})` : ''}`, { gap: 3 }); }
   if (model.certifications.length) { heading('Certifications'); for (const c of model.certifications) para(`${c.name}${c.issuer ? `  ·  ${c.issuer}` : ''}${c.year ? `  (${c.year})` : ''}`, { gap: 3 }); }
   if ((model.languages || []).length) { heading('Languages'); para((model.languages || []).map(l => `${l.name}${l.level ? ` (${l.level})` : ''}`).join(', ')); }

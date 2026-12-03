@@ -11,7 +11,7 @@ import { getProvider } from '../providers/registry.js';
 import { evaluate, feedbackPrompt } from '../guardrails/report.js';
 import { estimateCost, monthKey, monthlyTotal } from '../providers/cost.js';
 import { transition } from '../tracker/pipeline.js';
-import * as batchPrompt from '../prompts/batch_v2.js';
+import * as batchPrompt from '../prompts/batch_v3.js';
 import { extractJSON } from '../providers/parse.js';
 import { mergeUsage } from '../providers/tailorRun.js';
 import * as improveV1 from '../prompts/cv_improve_v1.js';

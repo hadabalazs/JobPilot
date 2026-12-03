@@ -78,6 +78,7 @@ export function migrateV1toV2(input) {
       links: Array.isArray(idn.links) ? idn.links : (idn.linkedin ? [{ label: 'LinkedIn', url: idn.linkedin }] : []),
       work_authorization: idn.work_authorization || '',
       languages: idn.languages || src.languages || [],
+      headline_options: idn.headline_options || src.headline_options || [],
     },
     summary_variants: [],
     competencies: [],
@@ -151,7 +152,45 @@ export function migrateV1toV2(input) {
   if (Array.isArray(sk)) out.skills.groups = [{ label: 'Skills', items: sk }];
   else if (sk && Array.isArray(sk.groups)) out.skills.groups = sk.groups;
   else if (sk && typeof sk === 'object') out.skills.groups = Object.entries(sk).map(([label, items]) => ({ label, items: Array.isArray(items) ? items : [String(items)] }));
+  // Languages kept as a skills group belong in identity.languages, which feeds the Languages section.
+  out.identity.languages = languagesOf(out);
+  out.skills.groups = skillGroupsOf(out);
   return out;
+}
+
+const LANGUAGE_GROUP_RX = /^\s*(spoken\s+)?languages?\s*$/i;
+/** "German (B2)" → {name:'German', level:'B2'}; objects pass through. */
+export function parseLanguage(l) {
+  if (l && typeof l === 'object') return { name: String(l.name || '').trim(), level: String(l.level || '').trim() };
+  const m = String(l || '').match(/^\s*(.+?)\s*[(\[]\s*([^)\]]+?)\s*[)\]]\s*$/) || String(l || '').match(/^\s*(.+?)\s+[—–-]\s+(.+?)\s*$/);
+  return m ? { name: m[1], level: m[2] } : { name: String(l || '').trim(), level: '' };
+}
+/**
+ * The CV's languages, wherever they were stored. A CV imported with languages
+ * as a skills group would otherwise print no Languages section, and lose them
+ * entirely once tailoring flattens skills into one Core Skills list.
+ */
+export function languagesOf(cv) {
+  const own = (cv?.identity?.languages || []).map(parseLanguage).filter(l => l.name);
+  if (own.length) return own;
+  return (cv?.skills?.groups || []).filter(g => LANGUAGE_GROUP_RX.test(g.label || '')).flatMap(g => (g.items || []).map(parseLanguage)).filter(l => l.name);
+}
+/** Skill groups without the languages group, which renders as its own section. */
+export const skillGroupsOf = cv => (cv?.skills?.groups || []).filter(g => !LANGUAGE_GROUP_RX.test(g.label || ''));
+
+/** Side projects are stored as roles so guardrails apply, but render as Projects, never as employment. */
+export const isProject = role => role?.kind === 'side_project' || /^side[ -]?project$/i.test(String(role?.industry || '').trim());
+
+/** Headlines the candidate has confirmed as true. Tailoring may pick one; it may never write its own. */
+export function headlineOptionsOf(cv) {
+  const all = [cv?.identity?.headline, ...(cv?.identity?.headline_options || [])].map(h => String(h || '').trim()).filter(Boolean);
+  const seen = new Set();
+  return all.filter(h => { const k = h.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+/** The confirmed headline matching `wanted` (case-insensitive), else the default headline. */
+export function resolveHeadline(cv, wanted) {
+  const w = String(wanted || '').trim().toLowerCase();
+  return (w && headlineOptionsOf(cv).find(h => h.toLowerCase() === w)) || cv?.identity?.headline || '';
 }
 
 /** Index every referenceable id → object, for guardrails and rendering. */

@@ -5,7 +5,7 @@ import { buildRequest, saveRun, db, backfillBestRunIds } from '../app/ui/store.j
 import { evaluate } from '../app/guardrails/report.js';
 import { buildRenderModel } from '../app/render/cvModel.js';
 import { renderCvHtml } from '../app/render/cvHtml.js';
-import * as original from '../app/prompts/tailor_v3.js';
+import * as original from '../app/prompts/tailor_v4.js';
 const settings = { sliceCharBudget: 14000, pageTarget: 2, providers: [{ id: 'manual', kind: 'manual' }] };
 const job = { id: 'enhance-test', title: 'Delivery Manager', jdClean: JD_DELIVERY, status: 'scored' };
 
@@ -15,9 +15,9 @@ test('Tailor preserves strict mode with evidence-informed prompt and enhancement
     const p = getProvider({ kind, name: kind });
     const normal = buildRequest(job, cv, settings);
     const enhanced = buildRequest(job, cv, settings, { mode: 'enhance', includeCover: true });
-    assert.equal(p.prepare(normal).promptVersion, 'tailor_v3');
+    assert.equal(p.prepare(normal).promptVersion, 'tailor_v4');
     assert.equal(p.prepare(normal).promptText, kind === 'manual' ? original.render(normal) : original.userText(normal));
-    assert.equal(p.prepare(enhanced).promptVersion, 'enhance_v2');
+    assert.equal(p.prepare(enhanced).promptVersion, 'enhance_v3');
     assert.ok(p.prepare(enhanced).promptText.includes('Tailor & enhance'));
     assert.equal(p.ingest(enhanced, JSON.stringify(GOOD_RESULT(job.id))).result.tailoringMode, 'enhance');
     const forged = { ...GOOD_RESULT(job.id), tailoringMode: 'enhance' };
@@ -65,7 +65,7 @@ test('Browser: saving and backfilling cannot auto-approve an enhanced draft', as
   const testJob = { ...job, id: 'enhance-' + Date.now() };
   const req = buildRequest(testJob, cv, settings, { mode: 'enhance' });
   const { run } = await saveRun({ job: testJob, cv, settings, provider, req, result: GOOD_RESULT(testJob.id) });
-  assert.equal(run.accepted, false); assert.equal(run.promptVersion, 'enhance_v2');
+  assert.equal(run.accepted, false); assert.equal(run.promptVersion, 'enhance_v3');
   await backfillBestRunIds();
   assert.ok(!(await db.get('jobs', testJob.id)).bestRunId);
 });

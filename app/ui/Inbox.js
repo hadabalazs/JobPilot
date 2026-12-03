@@ -76,7 +76,7 @@ export function Inbox({ jobs, cv, settings, refresh, navigate, initialPayload })
       if (!run) throw new Error('That tailored version is no longer available — open the job and re-run.');
       if (run.result?.tailoringMode === 'enhance' && (!run.accepted || (!run.report.passed && !run.overridden))) throw new Error('Review and approve this enhanced draft in Preview before downloading.');
       const model = buildRenderModel(cv, run.result, { includeCover: run.includeCover, jobMeta: { company: j.company, title: j.title } });
-      download(artifactName(cv, j, settings, 'pdf'), await buildPdfBlob(model), 'application/pdf');
+      download(artifactName(cv, j, settings, 'pdf'), await buildPdfBlob({ ...model, cover: null }), 'application/pdf');
     } catch (err) { toast(err.message, 'bad'); } finally { setDownloadingId(null); }
   };
   return html`
