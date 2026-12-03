@@ -45,3 +45,11 @@ test('v1 with object summary_variants, tag arrays, string metrics and side_proje
   assert.equal(v2.experience[0].bullets[1].placeholder, true);
   assert.ok(v2.competencies.some(c => c.id === 'c_delivery' && c.aliases.length > 0));
 });
+
+test('v1 migration moves a languages skills group into identity.languages', async () => {
+  const { migrateV1toV2 } = await import('../app/schemas/cv_master.js');
+  const v2 = migrateV1toV2({ name: 'A', headline: 'PM', skills: { tools: ['Jira'], languages: ['English (C1+)', 'German (B2)'] }, experience: [] });
+  assert.deepEqual(v2.identity.languages, [{ name: 'English', level: 'C1+' }, { name: 'German', level: 'B2' }]);
+  assert.deepEqual(v2.skills.groups.map(g => g.label), ['tools']);
+  assert.deepEqual(v2.identity.headline_options, []);
+});

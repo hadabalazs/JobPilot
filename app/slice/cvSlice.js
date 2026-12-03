@@ -1,6 +1,7 @@
 /** Build a compact subset of the master CV for a given JD, within a character budget. */
 import { extractKeywords } from '../matching/keywords.js';
 import { extractAtsKeywords, hasTerm } from '../matching/ats.js';
+import { headlineOptionsOf, languagesOf, skillGroupsOf, isProject } from '../schemas/cv_master.js';
 
 const yearOf = s => parseInt(String(s || '').slice(0, 4), 10) || 0;
 
@@ -14,16 +15,16 @@ export function buildSlice(cv, jd, { charBudget = 14000, recentRoles = 3, olderC
   const experience = roles.map((r, i) => {
     let bullets = (r.bullets || []).filter(b => !b.placeholder).map(b => ({ id: b.id, text: b.text, competencies: b.competencies || [], keywords: b.keywords || [], metrics: b.metrics || {}, variants: (b.variants || []).map(v => ({ id: v.id, text: v.text })) }));
     if (i >= recentRoles) bullets = bullets.map(b => ({ b, s: relevance(r.bullets.find(x => x.id === b.id) || {}) })).sort((x, y) => y.s - x.s).slice(0, olderCap).map(x => x.b);
-    return { id: r.id, employer: r.employer, title: r.title, location: r.location, start: r.start, end: r.end, industry: r.industry, context: r.context, bullets };
+    return { id: r.id, employer: r.employer, title: r.title, location: r.location, start: r.start, end: r.end, industry: r.industry, context: r.context, ...(isProject(r) ? { kind: 'side_project' } : {}), bullets };
   });
   const slice = {
-    identity: { full_name: cv.identity.full_name, headline: cv.identity.headline, location: cv.identity.location, languages: cv.identity.languages || [] },
+    identity: { full_name: cv.identity.full_name, headline: cv.identity.headline, headline_options: headlineOptionsOf(cv), location: cv.identity.location, languages: languagesOf(cv) },
     summary_variants: cv.summary_variants || [],
     competencies: (cv.competencies || []).map(c => ({ id: c.id, label: c.label, aliases: c.aliases || [] })),
     experience,
     education: cv.education || [],
     certifications: cv.certifications || [],
-    skills: cv.skills || { groups: [] },
+    skills: { groups: skillGroupsOf(cv) },
     tailoring_context: cv.tailoring_context || { certifications: [], professional_context: '' },
   };
   // Trim the least relevant evidence, not simply the oldest. Preserve a recent-role floor.

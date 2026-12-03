@@ -1,5 +1,5 @@
 /** Deterministic fabrication defence. Every referenced id must exist; no new numbers; no new proper nouns. */
-import { indexCV } from '../schemas/cv_master.js';
+import { indexCV, isProject, headlineOptionsOf } from '../schemas/cv_master.js';
 
 const NUM_RX = /(?:AED|USD|EUR|GBP|SAR|\$|€|£)?\s?\d[\d,]*(?:\.\d+)?\s?(?:%|k|K|M|m|bn|x|\+)?/g;
 export function extractNumbers(text) {
@@ -28,7 +28,13 @@ export function checkTraceability(result, cv) {
     if (!idx.roles.has(rid)) hard.push(`Unknown experience id "${rid}" in bullet_ids_in_order`);
     for (const bid of ids) { if (!idx.bullets.has(bid)) hard.push(`Unknown bullet id "${bid}"`); else if (idx.bullets.get(bid).roleId !== rid) hard.push(`Bullet "${bid}" does not belong to "${rid}"`); }
   }
-  for (const rid of sel.omit_experience_ids || []) if (!idx.roles.has(rid)) hard.push(`Unknown experience id "${rid}" in omit_experience_ids`);
+  for (const rid of sel.omit_experience_ids || []) {
+    if (!idx.roles.has(rid)) hard.push(`Unknown experience id "${rid}" in omit_experience_ids`);
+    // Dropping a job leaves an unexplained gap in the timeline and loses its evidence; trim bullets instead.
+    else if (!isProject(idx.roles.get(rid))) warn.push(`Omits the role "${idx.roles.get(rid).title} · ${idx.roles.get(rid).employer}" — this leaves a gap in your work history; prefer cutting less relevant bullets and keeping at least one per role`);
+  }
+  // A headline is a claim about who you are: only confirmed options are allowed.
+  if (sel.headline && !headlineOptionsOf(cv).some(h => h.toLowerCase() === String(sel.headline).trim().toLowerCase())) hard.push(`Headline "${sel.headline}" is not one of your confirmed headline options`);
   if (sel.summary_variant_id && !idx.summaries.has(sel.summary_variant_id)) hard.push(`Unknown summary_variant_id "${sel.summary_variant_id}"`);
   for (const m of result.fit?.matched_requirements || []) for (const bid of m.evidence_bullet_ids || []) if (!idx.bullets.has(bid)) hard.push(`Evidence references unknown bullet "${bid}"`);
 

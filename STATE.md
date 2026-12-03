@@ -1,6 +1,15 @@
 # Current implementation and release state
 
-Updated 10 October 2026. Source: **0.21.0**. Last verified frontend: **0.19.0**.
+Updated 3 December 2026. Source: **0.22.0**. Last verified frontend: **0.19.0**.
+
+## ATS tailoring fixes (0.22.0)
+
+- New prompt versions `tailor_v4`, `batch_v3`, `enhance_v3` (older versions are frozen and unchanged). They restore explicit ATS placement rules (top terms in summary, 2–3 mentions, 8–14 skills), allow the posting's exact wording whenever it truthfully describes a bullet, let tailoring pick a headline from confirmed `identity.headline_options`, and trim least relevant bullets instead of dropping whole jobs.
+- Guardrails: a headline not in the confirmed list is a hard failure; omitting an employment role is a warning (timeline gap). Headline options are edited under Master CV → Tailoring context.
+- Side projects (`kind: side_project`) render in a separate Projects section, led by the project name, with no invented "Present – Present" dates.
+- Languages stored as a skills group render in the Languages section and are never flattened into Core Skills. Works for already-saved CVs without re-import.
+- Inbox PDF download no longer appends the cover letter to the CV PDF.
+- Node harness 147/147; browser/mobile acceptance of the new Tailoring context field not yet performed.
 
 ## Search controls (0.21.0)
 
@@ -25,7 +34,7 @@ Settings menu groups Master CV, app settings and sign-out. Mobile navigation occ
 
 ## Verification
 
-The Node harness reports 137/137 and the cloud/review/status/exclusion Node suite reports 25/25. Some historical harness cases require a browser and return early under Node; a Node pass does not establish browser/IndexedDB visual acceptance. Runtime packaging checks syntax, imports, offline paths and ZIP integrity.
+The Node harness reports 147/147 and the cloud/review/status/exclusion Node suite reports 25/25. Some historical harness cases require a browser and return early under Node; a Node pass does not establish browser/IndexedDB visual acceptance. Runtime packaging checks syntax, imports, offline paths and ZIP integrity.
 
 ## Remaining release acceptance
 

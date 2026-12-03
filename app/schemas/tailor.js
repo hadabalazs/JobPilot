@@ -26,6 +26,7 @@ export const TAILOR_RESULT_SCHEMA = {
         skills_order: { type: 'array', items: { type: 'string' } },
         skills_selected: { type: ['array', 'null'], items: { type: 'string' }, description: 'Flat, ATS-ordered list of 8-14 skills copied verbatim from the source CV skills, most JD-relevant first. null keeps the original grouping.' },
         omit_experience_ids: { type: 'array', items: { type: 'string' } },
+        headline: { type: ['string', 'null'], description: 'One of the source CV identity.headline_options (or identity.headline), copied exactly, that best matches the target job title. null keeps the default headline.' },
       },
     },
     rewrites: { type: 'array', items: { type: 'object', required: ['bullet_id', 'text', 'reason', 'keywords_injected'], properties: { bullet_id: { type: 'string' }, text: { type: 'string' }, reason: { type: 'string' }, keywords_injected: { type: 'array', items: { type: 'string' } } } } },
@@ -132,6 +133,7 @@ export function validateTailorResult(r) {
     if (!isStrArr(s.skills_order || [])) e('selection.skills_order must be string array');
     if (s.skills_selected !== null && s.skills_selected !== undefined && !isStrArr(s.skills_selected)) e('selection.skills_selected must be string array or null');
     if (!isStrArr(s.omit_experience_ids || [])) e('selection.omit_experience_ids must be string array');
+    if (s.headline !== null && s.headline !== undefined && typeof s.headline !== 'string') e('selection.headline must be string|null');
   }
   if (!Array.isArray(r.rewrites)) e('rewrites must be array');
   else r.rewrites.forEach((w, i) => {
@@ -153,7 +155,7 @@ export function validateTailorResult(r) {
 export function normalizeTailorResult(r) {
   return {
     ...r,
-    selection: { summary_override: null, skills_order: [], skills_selected: null, omit_experience_ids: [], ...r.selection },
+    selection: { summary_override: null, skills_order: [], skills_selected: null, omit_experience_ids: [], headline: null, ...r.selection },
     rewrites: (r.rewrites || []).map(w => ({ reason: '', keywords_injected: [], ...w })),
     cover_letter: r.cover_letter ?? null,
     ai_notes: r.ai_notes || [],
