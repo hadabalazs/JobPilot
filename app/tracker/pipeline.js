@@ -1,6 +1,7 @@
 /** Status transitions with event logging and follow-up scheduling. Pure functions; caller persists. */
 import { canTransition } from '../schemas/job.js';
 import { ulid, nowIso } from '../ids.js';
+import { dueFollowUps } from './followUp.js';
 /** @param force skip the suggested-path check — the user may move a job anywhere they like. */
 export function transition(job, to, { followUpDays = 7, note = '', force = false } = {}) {
   if (job.status === to) throw new Error(`Already in ${to}`);
@@ -14,10 +15,11 @@ export function transition(job, to, { followUpDays = 7, note = '', force = false
   }
   return { job: { ...job, status: to, updatedAt: at, archived: to === 'archived' ? 1 : 0 }, events };
 }
-export function digest(jobs, events, now = Date.now()) {
+/** Follow-ups follow the business-day cadence in followUp.js; legacy follow_up_due events are a fallback. */
+export function digest(jobs, events, now = Date.now(), settings = {}) {
   const counts = {};
   for (const j of jobs) counts[j.status] = (counts[j.status] || 0) + 1;
   const untailored = jobs.filter(j => ['inbox', 'scored', 'selected'].includes(j.status)).sort((a, b) => (b.localScore || 0) - (a.localScore || 0)).slice(0, 5);
-  const due = events.filter(e => e.kind === 'follow_up_due' && new Date(e.at).getTime() <= now);
+  const due = dueFollowUps(jobs, events, settings, now).map(x => ({ jobId: x.job.id, at: x.plan.dueAt, attempt: x.plan.attempt }));
   return { counts, untailored, followUpsDue: due };
 }

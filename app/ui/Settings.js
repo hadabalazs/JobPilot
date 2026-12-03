@@ -24,7 +24,8 @@ export function Settings({ settings, refresh, usage }) {
         <div class="panel"><div class="head"><h2>Tailoring</h2></div><div class="body">
           <div class="row">
             <${Field} label="Page target"><input type="number" min="1" max="4" value=${s.pageTarget} onInput=${e => upd({ pageTarget: +e.target.value })} /><//>
-            <${Field} label="Follow-up after (days)"><input type="number" min="1" value=${s.followUpDays} onInput=${e => upd({ followUpDays: +e.target.value })} /><//>
+            <${Field} label="First follow-up (business days)"><input type="number" min="1" value=${s.followUpBusinessDays} onInput=${e => upd({ followUpBusinessDays: +e.target.value })} /><//>
+            <${Field} label="Second follow-up (business days later)"><input type="number" min="1" value=${s.secondFollowUpBusinessDays} onInput=${e => upd({ secondFollowUpBusinessDays: +e.target.value })} /><//>
           </div>
           <${Field} label="Filename pattern" hint="{name} {company} {role}"><input type="text" value=${s.filenamePattern} onInput=${e => upd({ filenamePattern: e.target.value })} /><//>
           <${Field} label="CV slice budget (characters)" hint="Lower this if a free AI chat rejects long pastes. ~4 chars ≈ 1 token."><input type="number" step="1000" value=${s.sliceCharBudget} onInput=${e => upd({ sliceCharBudget: +e.target.value })} /><//>

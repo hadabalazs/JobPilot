@@ -1,6 +1,15 @@
 # Current implementation and release state
 
-Updated 3 December 2026. Source: **0.22.0**. Last verified frontend: **0.19.0**.
+Updated 4 December 2026. Source: **0.23.0**. Last verified frontend: **0.19.0**.
+
+## Warm channels (0.23.0)
+
+- **Network** page: import your own LinkedIn `Connections.csv` export. Contacts stay in this browser's IndexedDB (`contacts` store); they are never synced to Supabase or sent to a provider. Email addresses are discarded. Re-import keeps ids and the "how you know them" notes.
+- Job **Outreach** tab: connections at the job's company (recruiters and same-function leaders first), a former-employer flag, and a LinkedIn people-search link when there is no first-degree contact.
+- Follow-up cadence: first follow-up 5 business days after Applied, a second 10 business days later, then stop (Sat/Sun weekend; both configurable in App settings). Old `follow_up_due` events remain as a fallback. Due follow-ups appear on the Pipeline.
+- Outreach drafts (referral ask, hiring manager, recruiter, follow-up) from templates, an API provider, or a pasted AI-chat reply (`outreach_v1`). Deterministic checks block invented numbers, placeholders, forbidden claims and over-length text; warn on unrecorded relationships and names not found in the CV or job. JobPilot never sends: copy, send yourself, then log it.
+- Each job can be tagged with its application channel; the Pipeline shows applied / replied / interviewed counts per channel from your own history, marked "few" below 5 applications.
+- Node harness 163/163. Browser acceptance not performed in this environment: `tests/warm-ui.html` renders the Network, Outreach and Pipeline views with fictional data (`?view=network|outreach|board`) for a signed-out local check.
 
 ## ATS tailoring fixes (0.22.0)
 
@@ -34,7 +43,7 @@ Settings menu groups Master CV, app settings and sign-out. Mobile navigation occ
 
 ## Verification
 
-The Node harness reports 147/147 and the cloud/review/status/exclusion Node suite reports 25/25. Some historical harness cases require a browser and return early under Node; a Node pass does not establish browser/IndexedDB visual acceptance. Runtime packaging checks syntax, imports, offline paths and ZIP integrity.
+The Node harness reports 163/163 and the cloud/review/status/exclusion Node suite reports 25/25. Some historical harness cases require a browser and return early under Node; a Node pass does not establish browser/IndexedDB visual acceptance. Runtime packaging checks syntax, imports, offline paths and ZIP integrity.
 
 ## Remaining release acceptance
 

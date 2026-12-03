@@ -1,5 +1,5 @@
 /** JobPilot configuration and defaults. Bump APP_VERSION on every deploy (also CACHE_NAME in sw.js). */
-export const APP_VERSION = '0.22.0';
+export const APP_VERSION = '0.23.0';
 export const DB_NAME = 'jobpilot';
 export const DB_VERSION = 1;
 
@@ -7,6 +7,8 @@ export const DEFAULT_SETTINGS = {
   pageTarget: 2,
   batchSize: 3,
   followUpDays: 7,
+  followUpBusinessDays: 5,
+  secondFollowUpBusinessDays: 10,
   monthlyCapUsd: 5,
   filenamePattern: '{name}_CV_{company}_{role}',
   sliceCharBudget: 14000,

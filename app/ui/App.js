@@ -12,6 +12,7 @@ import { JobDetail } from './JobDetail.js';
 import { MasterCv } from './MasterCv.js';
 import { Settings } from './Settings.js';
 import { Board } from './Board.js';
+import { Network } from './Network.js';
 import { APP_VERSION } from '../config.js';
 
 const useHash = () => { const [h, setH] = useState(location.hash || '#/'); useEffect(() => { const f = () => setH(location.hash || '#/'); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []); return h; };
@@ -29,7 +30,7 @@ export function App() {
   const route = hash.replace(/^#/, '');
   let payload = null;
   if (route.startsWith('/intake')) { try { payload = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(new URLSearchParams(route.split('?')[1]).get('p')))))); } catch { payload = null; } }
-  const page = route.startsWith('/job/') ? 'job' : route.startsWith('/board') ? 'board' : route.startsWith('/cv') ? 'cv' : route.startsWith('/search') ? 'search' : route.startsWith('/settings') ? 'settings' : route.startsWith('/inbox') || route.startsWith('/intake') ? 'inbox' : route.startsWith('/saved') ? 'saved' : route.startsWith('/passed') ? 'passed' : 'discover';
+  const page = route.startsWith('/job/') ? 'job' : route.startsWith('/board') ? 'board' : route.startsWith('/network') ? 'network' : route.startsWith('/cv') ? 'cv' : route.startsWith('/search') ? 'search' : route.startsWith('/settings') ? 'settings' : route.startsWith('/inbox') || route.startsWith('/intake') ? 'inbox' : route.startsWith('/saved') ? 'saved' : route.startsWith('/passed') ? 'passed' : 'discover';
   const nav = (id, label, href, count) => html`<button class="nav" aria-current=${page === id ? 'page' : null} onClick=${() => navigate(href)}>${label}${count != null ? html`<span class="count">${count}</span>` : null}</button>`;
   const active = state.jobs.filter(j => !j.archived);
   return html`<div class=${page === 'discover' ? 'shell swipe-shell' : 'shell'}>
@@ -38,6 +39,7 @@ export function App() {
       ${nav('saved', 'Selected', '#/saved', queue.feed.jobs.filter(j=>j.decision==='keep').length)}
       ${nav('inbox', 'Inbox', '#/inbox', active.filter(j => ['inbox', 'scored'].includes(j.status)).length)}
       ${nav('board', 'Pipeline', '#/board', active.filter(j => !['inbox', 'scored'].includes(j.status)).length)}
+      ${nav('network', 'Network', '#/network')}
       <details class="settings-menu" onKeyDown=${e=>{if(e.key==='Escape') { e.currentTarget.open=false; e.currentTarget.querySelector('summary').focus(); }}} onBlur=${e=>{if(!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open=false;}}>
         <summary class="nav" aria-label="Settings menu">Settings <span aria-hidden="true">⌄</span></summary>
         <div class="settings-dropdown" onClick=${e=>{if(e.target.closest('button')) e.currentTarget.closest('details').open=false;}}>
@@ -53,8 +55,9 @@ export function App() {
       ${page === 'search' ? html`<${SearchSettings} />` : null}
       ${['discover','saved','passed'].includes(page) ? html`<${Discover} queue=${queue} view=${page} jobs=${state.jobs} cv=${state.cv} refresh=${refresh} navigate=${navigate} />` : null}
       ${page === 'inbox' ? html`<${Inbox} jobs=${state.jobs} cv=${state.cv} settings=${state.settings} refresh=${refresh} navigate=${navigate} initialPayload=${payload} />` : null}
-      ${page === 'job' ? html`<${JobDetail} id=${route.slice(5)} jobs=${state.jobs} cv=${state.cv} settings=${state.settings} refresh=${refresh} navigate=${navigate} />` : null}
+      ${page === 'job' ? html`<${JobDetail} key=${route} id=${route.slice(5).split('/')[0]} initialTab=${route.split('/')[3] === 'outreach' ? 'Outreach' : undefined} jobs=${state.jobs} cv=${state.cv} settings=${state.settings} refresh=${refresh} navigate=${navigate} />` : null}
       ${page === 'board' ? html`<${Board} jobs=${state.jobs} events=${state.events} settings=${state.settings} refresh=${refresh} navigate=${navigate} />` : null}
+      ${page === 'network' ? html`<${Network} jobs=${state.jobs} cv=${state.cv} navigate=${navigate} />` : null}
       ${page === 'cv' ? html`<${MasterCv} cv=${state.cv} refresh=${refresh} />` : null}
       ${page === 'settings' ? html`<${Settings} key=${JSON.stringify(state.settings).length} settings=${state.settings} usage=${state.usage} refresh=${refresh} />` : null}
     </main>

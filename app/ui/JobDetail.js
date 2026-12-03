@@ -12,12 +12,23 @@ import { STATUS_LABELS, STATUSES, TRANSITIONS } from '../schemas/job.js';
 import { bandFor } from '../matching/localScore.js';
 import { RunModelPicker } from './RunModelPicker.js';
 import { canonicalJobUrl } from '../intake/jobUrl.js';
+import { OutreachPanel } from './Outreach.js';
+import { CHANNEL_LABELS } from '../tracker/channels.js';
+import { OUTREACH_KINDS } from '../network/outreach.js';
 
-const TABS = ['Tailor', 'Job brief', 'Fit', 'ATS', 'Improve CV', 'Changes', 'Preview', 'Timeline', 'Notes & links'];
+const TABS = ['Tailor', 'Job brief', 'Fit', 'ATS', 'Improve CV', 'Changes', 'Preview', 'Outreach', 'Timeline', 'Notes & links'];
+const KIND_LABEL = Object.fromEntries(OUTREACH_KINDS.map(k => [k.id, k.label]));
+function eventLabel(e) {
+  if (e.kind === 'status_change') return `${STATUS_LABELS[e.fromStatus]} → ${STATUS_LABELS[e.toStatus]}`;
+  if (e.kind === 'follow_up_due') return 'Follow-up due (old reminder)';
+  if (e.kind === 'follow_up_sent') return `Follow-up ${e.payload?.attempt || ''} sent`.replace('  ', ' ');
+  if (e.kind === 'outreach_sent') return `Message sent${e.payload?.contactName ? ` to ${e.payload.contactName}` : ''}${e.payload?.kind ? ` (${(KIND_LABEL[e.payload.kind] || e.payload.kind).toLowerCase()})` : ''}`;
+  return e.kind;
+}
 
-export function JobDetail({ id, jobs, cv, settings, refresh, navigate }) {
+export function JobDetail({ id, jobs, cv, settings, refresh, navigate, initialTab }) {
   const job = jobs.find(j => j.id === id);
-  const [tab, setTab] = useState('Tailor');
+  const [tab, setTab] = useState(initialTab || 'Tailor');
   const [runs, setRuns] = useState([]);
   const [events, setEvents] = useState([]);
   const [printCss, setPrintCss] = useState('');
@@ -28,7 +39,7 @@ export function JobDetail({ id, jobs, cv, settings, refresh, navigate }) {
   const latest = runs[0] || null;
   const onStatus = async e => { try { await setStatus(job, e.target.value, settings, { force: true }); toast(`Moved to ${STATUS_LABELS[e.target.value]}`); await refresh(); await reload(); } catch (err) { toast(err.message, 'bad'); } };
   return html`
-    <div class="topbar"><div><button class="btn ghost sm" onClick=${() => navigate('#/inbox')}>← Inbox</button><h1 style="margin-top:6px">${job.title}${duplicateJobs.length ? html` <${Chip} kind="stretch">Duplicate link<//>` : null}</h1><div class="muted small">${[job.company, job.location, job.salaryText].filter(Boolean).join(' · ')}${job.sourceUrl ? html` · <a href=${job.sourceUrl} target="_blank" rel="noreferrer noopener">Open posting ↗</a>` : ''}</div>${duplicateJobs.length ? html`<div class="small" style="margin-top:6px;color:var(--warn-ink)">Same posting link as ${duplicateJobs.map((j, i) => html`${i ? ', ' : ''}<a href=${'#/job/' + j.id}>${j.title}</a>`)}</div>` : null}</div>
+    <div class="topbar"><div><button class="btn ghost sm" onClick=${() => navigate('#/inbox')}>← Inbox</button><h1 style="margin-top:6px">${job.title}${duplicateJobs.length ? html` <${Chip} kind="stretch">Duplicate link<//>` : null}</h1><div class="muted small">${[job.company, job.location, job.salaryText, job.channel ? `via ${CHANNEL_LABELS[job.channel] || job.channel}` : ''].filter(Boolean).join(' · ')}${job.sourceUrl ? html` · <a href=${job.sourceUrl} target="_blank" rel="noreferrer noopener">Open posting ↗</a>` : ''}</div>${duplicateJobs.length ? html`<div class="small" style="margin-top:6px;color:var(--warn-ink)">Same posting link as ${duplicateJobs.map((j, i) => html`${i ? ', ' : ''}<a href=${'#/job/' + j.id}>${j.title}</a>`)}</div>` : null}</div>
       <div class="actions" style="align-items:center">
         ${job.localScore != null ? html`<span class="small muted">Local</span><span class="score">${job.localScore}</span><${ScoreBar} value=${job.localScore} />` : null}
         ${job.fitScore != null ? html`<span class="small muted">Role fit</span><span class="score">${job.fitScore}</span><${Chip} kind=${job.fitBand}>${job.fitBand}<//>` : null}
@@ -46,7 +57,8 @@ export function JobDetail({ id, jobs, cv, settings, refresh, navigate }) {
     ${tab === 'Improve CV' ? html`<${ImproveCvPanel} job=${job} cv=${cv} settings=${settings} runs=${runs} onRunSaved=${async () => { await refresh(); await reload(); }} />` : null}
     ${tab === 'Changes' ? html`<${Changes} cv=${cv} runs=${runs} /> ` : null}
     ${tab === 'Preview' ? html`<${Preview} job=${job} cv=${cv} settings=${settings} runs=${runs} css=${printCss} onChange=${reload} />` : null}
-    ${tab === 'Timeline' ? html`<ul class="timeline">${events.length ? events.map(e => html`<li key=${e.id}><time>${fmtDateTime(e.at)}</time><span>${e.kind === 'status_change' ? `${STATUS_LABELS[e.fromStatus]} → ${STATUS_LABELS[e.toStatus]}` : e.kind === 'follow_up_due' ? 'Follow-up due' : e.kind}${e.payload?.note ? ` — ${e.payload.note}` : ''}</span></li>`) : html`<li class="muted">No events yet.</li>`}</ul>` : null}
+    ${tab === 'Timeline' ? html`<ul class="timeline">${events.length ? events.map(e => html`<li key=${e.id}><time>${fmtDateTime(e.at)}</time><span>${eventLabel(e)}${e.payload?.note ? ` — ${e.payload.note}` : ''}</span></li>`) : html`<li class="muted">No events yet.</li>`}</ul>` : null}
+    ${tab === 'Outreach' ? html`<${OutreachPanel} key=${job.id} job=${job} cv=${cv} settings=${settings} events=${events} navigate=${navigate} onChange=${async () => { await refresh(); await reload(); }} />` : null}
     ${tab === 'Notes & links' ? html`<${NotesAndLinks} job=${job} onSave=${refresh} />` : null}`;
 }
 
