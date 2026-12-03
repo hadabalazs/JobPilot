@@ -365,3 +365,17 @@ details > summary { cursor:pointer; }
 .channel-table th, .channel-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .channel-table td:not(:first-child), .channel-table th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) { .contact-row { flex-direction: column; } .contact-row .rel-input { max-width: none; width: 100%; } }
+
+/* Suggestion review */
+.suggestion { border: 1px solid var(--line); border-left: 4px solid var(--good-ink); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.suggestion.verify { border-left-color: var(--warn-ink); }
+.suggestion.new_claim { border-left-color: var(--bad-ink); }
+.suggestion.decided { opacity: .8; }
+.suggestion-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.suggestion .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.suggestion .flags { margin: 0; padding-left: 18px; }
+mark.diff-add { background: #dcf5e4; color: inherit; border-radius: 3px; padding: 1px 3px; margin: 0 2px; }
+
+.flag-list { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.flag-list p { margin: 0; }
+.defend summary { cursor: pointer; }

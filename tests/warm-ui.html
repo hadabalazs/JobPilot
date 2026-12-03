@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Warm channels UI preview</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Warm channels and review UI preview</title>
 <script type="importmap">{ "imports": { "preact": "../vendor/preact.module.js", "preact/hooks": "../vendor/preact-hooks.module.js", "htm": "../vendor/htm.module.js" } }</script>
 <link rel="stylesheet" href="../app/styles.css"></head><body><div id="app">Preparing preview…</div>
 <script type="module">
@@ -10,6 +10,9 @@ import { db, loadSettings, importConnections, loadJobs, loadEvents } from '../ap
 import { Network } from '../app/ui/Network.js';
 import { OutreachPanel } from '../app/ui/Outreach.js';
 import { Board } from '../app/ui/Board.js';
+import { SuggestionReview } from '../app/ui/SuggestionReview.js';
+import { GOOD_RESULT } from './fixtures/load.js';
+import { evaluate } from '../app/guardrails/report.js';
 const csv = `Notes:\n"Fictional people for a UI check."\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nDana,Example,https://www.linkedin.com/in/dana-example,,Falcon Bank PJSC,Head of Digital Delivery,01 Mar 2023\nSam,Quote,https://www.linkedin.com/in/sam-q,,Falcon Bank,Talent Acquisition Partner,02 Apr 2022\nRae,Peer,https://www.linkedin.com/in/rae-peer,,Falcon Bank,Business Analyst,04 Jun 2020\nKim,Other,https://www.linkedin.com/in/kim-o,,Oasis Telecom,Programme Director,05 Jul 2021\n`;
 const cv = await loadCV(), now = new Date().toISOString(), applied = new Date(Date.now() - 9 * 864e5).toISOString();
 await db.setMeta('cvMaster', cv);
@@ -19,13 +22,20 @@ await db.put('events', { id: 'warm-ui-ev1', jobId: 'warm-ui-1', at: applied, kin
 await db.put('events', { id: 'warm-ui-ev2', jobId: 'warm-ui-2', at: applied, kind: 'status_change', fromStatus: 'ready', toStatus: 'applied', payload: {} });
 await importConnections(csv);
 const settings = await loadSettings();
+const draft = { ...GOOD_RESULT('warm-ui-1'), tailoringMode: 'enhance', rewrites: [
+  { bullet_id: 'b_bank_01', text: 'Led delivery of the mobile onboarding programme across 6 squads and 45 engineers, cutting release lead time from 6 weeks to 2 weeks within 9 months.', reason: 'Same facts, stronger verb', keywords_injected: [] },
+  { bullet_id: 'b_bank_02', text: 'Built and lead a chapter of 5 Scrum Masters, raising sprint predictability to about 90%.', reason: 'Adds an outcome. Verify: what sprint predictability did the teams reach?', keywords_injected: [] },
+  { bullet_id: 'b_bank_03', text: 'Spearheaded the programme steering committee with C-level stakeholders using Jira Align dashboards.', reason: 'Mirrors the JD tooling. Verify: did you use Jira Align?', keywords_injected: ['Jira Align'] }] };
+if (!(await db.get('tailorRuns', 'warm-ui-run'))) await db.put('tailorRuns', { id: 'warm-ui-run', jobId: 'warm-ui-1', createdAt: now, provider: 'Mock', result: draft, report: evaluate(draft, cv, settings), accepted: false });
 async function draw() {
   const jobs = await loadJobs(), events = await loadEvents();
   const view = new URLSearchParams(location.search).get('view') || 'outreach';
   const job = jobs.find(j => j.id === 'warm-ui-1');
+  const reviewRun = await db.get('tailorRuns', 'warm-ui-run');
   render(html`<div class="shell"><main>
     ${view === 'network' ? html`<${Network} jobs=${jobs} cv=${cv} navigate=${h => console.log('navigate', h)} />` : null}
     ${view === 'board' ? html`<${Board} jobs=${jobs} events=${events} settings=${settings} refresh=${draw} navigate=${h => console.log('navigate', h)} />` : null}
+    ${view === 'review' ? html`<${SuggestionReview} run=${reviewRun} cv=${cv} settings=${settings} job=${job} onSaved=${draw} />` : null}
     ${view === 'outreach' ? html`<${OutreachPanel} job=${job} cv=${cv} settings=${settings} events=${events.filter(e => e.jobId === job.id)} onChange=${draw} navigate=${h => console.log('navigate', h)} />` : null}
   </main><${ToastHost} /></div>`, document.getElementById('app'));
 }

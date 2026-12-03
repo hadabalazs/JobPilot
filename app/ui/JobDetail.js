@@ -13,6 +13,9 @@ import { bandFor } from '../matching/localScore.js';
 import { RunModelPicker } from './RunModelPicker.js';
 import { canonicalJobUrl } from '../intake/jobUrl.js';
 import { OutreachPanel } from './Outreach.js';
+import { SuggestionReview } from './SuggestionReview.js';
+import { jobRedFlags, FLAG_CHIP } from '../intake/redFlags.js';
+import { reviewState } from '../guardrails/suggestions.js';
 import { CHANNEL_LABELS } from '../tracker/channels.js';
 import { OUTREACH_KINDS } from '../network/outreach.js';
 
@@ -37,9 +40,10 @@ export function JobDetail({ id, jobs, cv, settings, refresh, navigate, initialTa
   if (!job) return html`<div class="empty"><h2>Job not found</h2><button class="btn" onClick=${() => navigate('#/inbox')}>Back to inbox</button></div>`;
   const duplicateJobs = job.sourceUrl ? jobs.filter(j => j.id !== job.id && canonicalJobUrl(j.sourceUrl) === canonicalJobUrl(job.sourceUrl)) : [];
   const latest = runs[0] || null;
+  const flags = jobRedFlags(job, cv);
   const onStatus = async e => { try { await setStatus(job, e.target.value, settings, { force: true }); toast(`Moved to ${STATUS_LABELS[e.target.value]}`); await refresh(); await reload(); } catch (err) { toast(err.message, 'bad'); } };
   return html`
-    <div class="topbar"><div><button class="btn ghost sm" onClick=${() => navigate('#/inbox')}>← Inbox</button><h1 style="margin-top:6px">${job.title}${duplicateJobs.length ? html` <${Chip} kind="stretch">Duplicate link<//>` : null}</h1><div class="muted small">${[job.company, job.location, job.salaryText, job.channel ? `via ${CHANNEL_LABELS[job.channel] || job.channel}` : ''].filter(Boolean).join(' · ')}${job.sourceUrl ? html` · <a href=${job.sourceUrl} target="_blank" rel="noreferrer noopener">Open posting ↗</a>` : ''}</div>${duplicateJobs.length ? html`<div class="small" style="margin-top:6px;color:var(--warn-ink)">Same posting link as ${duplicateJobs.map((j, i) => html`${i ? ', ' : ''}<a href=${'#/job/' + j.id}>${j.title}</a>`)}</div>` : null}</div>
+    <div class="topbar"><div><button class="btn ghost sm" onClick=${() => navigate('#/inbox')}>← Inbox</button><h1 style="margin-top:6px">${job.title}${duplicateJobs.length ? html` <${Chip} kind="stretch">Duplicate link<//>` : null}</h1><div class="muted small">${[job.company, job.location, job.salaryText, job.channel ? `via ${CHANNEL_LABELS[job.channel] || job.channel}` : ''].filter(Boolean).join(' · ')}${job.sourceUrl ? html` · <a href=${job.sourceUrl} target="_blank" rel="noreferrer noopener">Open posting ↗</a>` : ''}</div>${flags.length ? html`<div class="flag-list" style="margin-top:6px">${flags.map(f => html`<div class="small"><${Chip} kind=${FLAG_CHIP[f.level][0]}>${FLAG_CHIP[f.level][1]}<//> ${f.text}</div>`)}</div>` : null}${duplicateJobs.length ? html`<div class="small" style="margin-top:6px;color:var(--warn-ink)">Same posting link as ${duplicateJobs.map((j, i) => html`${i ? ', ' : ''}<a href=${'#/job/' + j.id}>${j.title}</a>`)}</div>` : null}</div>
       <div class="actions" style="align-items:center">
         ${job.localScore != null ? html`<span class="small muted">Local</span><span class="score">${job.localScore}</span><${ScoreBar} value=${job.localScore} />` : null}
         ${job.fitScore != null ? html`<span class="small muted">Role fit</span><span class="score">${job.fitScore}</span><${Chip} kind=${job.fitBand}>${job.fitBand}<//>` : null}
@@ -198,7 +202,8 @@ function Preview({ job, cv, settings, runs, css, onChange }) {
   useEffect(() => { setAccepted(false); setOverridden(false); setConfirming(false); }, [run?.id]);
   if (!run) return html`<${Note}>Nothing to preview yet — save a tailoring run first.<//>`;
   const failOverridden = overridden || run.overridden;
-  const blocked = (!run.report.passed && !failOverridden) || (run.report.warnings.length && !accepted && !run.accepted);
+  const review = reviewState(run, cv);
+  const blocked = (!run.report.passed && !failOverridden) || review.pendingClaims.length > 0 || (run.report.warnings.length && !accepted && !run.accepted);
   const model = buildRenderModel(cv, run.result, { includeCover: run.includeCover, jobMeta: { company: job.company, title: job.title } });
   const coverText = model.cover ? [
     model.cover.subject ? `Subject: ${model.cover.subject}` : '',
@@ -239,7 +244,8 @@ function Preview({ job, cv, settings, runs, css, onChange }) {
   };
   return html`<div class="stack">
     <${Note} kind=${enhanced ? 'warn' : 'info'}><b>${enhanced ? 'Tailor & enhance draft' : 'Tailored draft'}</b>${enhanced ? ' — Review the proposed wording below and in Changes. Shading identifies rewritten bullets, summary, skills and cover letter on screen. Approve only claims you can substantiate.' : ' — based on existing CV evidence.'}<//>
-    ${enhanced ? html`<div class="panel"><div class="head"><h2>Enhancement review</h2></div><div class="body stack small">${(run.result.rewrites || []).map(w => html`<div><b>${w.bullet_id}</b> <button class="btn ghost sm" onClick=${() => rejectEnhancement('bullet', w.bullet_id)}>Reject rewrite</button><div style="background:#fff2ce;padding:8px">${w.text}</div><div>${w.reason || 'Review this rewording against the original in Changes.'}</div></div>`)}${run.result.selection?.summary_override ? html`<div><b>Proposed summary</b> <button class="btn ghost sm" onClick=${() => rejectEnhancement('summary')}>Restore original summary</button><div style="background:#fff2ce;padding:8px">${run.result.selection.summary_override}</div></div>` : null}<div><b>Proposed skills:</b> <button class="btn ghost sm" onClick=${() => rejectEnhancement('skills')}>Restore original skills</button> ${(run.result.selection?.skills_selected || []).join(', ') || 'Original skill groups'}</div>${(run.result.ai_notes || []).map(n => html`<div>${n}</div>`)}</div></div>` : null}
+    <${SuggestionReview} key=${run.id} run=${run} cv=${cv} settings=${settings} job=${job} onSaved=${onChange} />
+    ${enhanced && run.originalEnhancedResult ? html`<div class="panel"><div class="head"><h2>Enhancement review</h2></div><div class="body stack small">${(run.result.rewrites || []).map(w => html`<div><b>${w.bullet_id}</b> <button class="btn ghost sm" onClick=${() => rejectEnhancement('bullet', w.bullet_id)}>Reject rewrite</button><div style="background:#fff2ce;padding:8px">${w.text}</div><div>${w.reason || 'Review this rewording against the original in Changes.'}</div></div>`)}${run.result.selection?.summary_override ? html`<div><b>Proposed summary</b> <button class="btn ghost sm" onClick=${() => rejectEnhancement('summary')}>Restore original summary</button><div style="background:#fff2ce;padding:8px">${run.result.selection.summary_override}</div></div>` : null}<div><b>Proposed skills:</b> <button class="btn ghost sm" onClick=${() => rejectEnhancement('skills')}>Restore original skills</button> ${(run.result.selection?.skills_selected || []).join(', ') || 'Original skill groups'}</div>${(run.result.ai_notes || []).map(n => html`<div>${n}</div>`)}</div></div>` : null}
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       ${runs.length > 1 ? html`<select value=${run.id} onChange=${e => setRunId(e.target.value)}>${runs.map(r => html`<option value=${r.id}>${fmtDateTime(r.createdAt)} · ${r.result.tailoringMode === 'enhance' ? 'Enhanced' : 'Tailored'} · ${r.provider} · fit ${r.fitScore?.score ?? r.result.fit.score}</option>`)}</select>` : null}
       <button class="btn primary" disabled=${blocked} onClick=${async () => { try { download(cvPdfName, await buildPdfBlob({ ...model, cover: null }), 'application/pdf'); toast('Clean ATS CV downloaded — no JobPilot URL, date or browser footer included.'); } catch (e) { toast(e.message, 'bad'); } }}>Download CV PDF</button>

@@ -14,6 +14,7 @@ import { transition } from '../tracker/pipeline.js';
 import { parseConnectionsCsv, mergeContacts } from '../network/contacts.js';
 import { followUpSentEvent, outreachSentEvent } from '../tracker/followUp.js';
 import { buildOutreachPrompt, parseOutreachResponse } from '../network/outreach.js';
+import { decide, reviewState } from '../guardrails/suggestions.js';
 import * as batchPrompt from '../prompts/batch_v3.js';
 import { extractJSON } from '../providers/parse.js';
 import { mergeUsage } from '../providers/tailorRun.js';
@@ -46,6 +47,22 @@ export async function importConnections(text) {
   const merged = mergeContacts(await loadContacts(), parsed.contacts);
   if (merged.upserts.length) await db.putMany('contacts', merged.upserts);
   return { ...merged, skipped: parsed.skipped, total: parsed.contacts.length };
+}
+/**
+ * Save one accept / edit / reject decision on a tailored draft. The run is marked reviewed once nothing is
+ * pending and no warnings remain other than the generic enhance notice; then it becomes the job's export CV.
+ */
+export async function saveReviewDecision({ run, job, cv, settings, itemId, decision }) {
+  const next = decide(run, cv, settings, itemId, decision);
+  const st = reviewState(next, cv);
+  const settled = next.report.passed && !st.pendingClaims.length && !st.pendingVerify.length && next.report.warnings.every(w => w.startsWith('Enhanced draft'));
+  next.accepted = settled;
+  await db.put('tailorRuns', next);
+  const current = await loadJob(job.id) || job;
+  if (settled) await saveJob({ ...current, bestRunId: next.id });
+  else if (current.bestRunId === next.id && !next.report.passed && !next.overridden) await saveJob({ ...current, bestRunId: null });
+  await recalibrateJobFit(await loadJob(job.id) || current, cv);
+  return next;
 }
 export const setJobChannel = (job, channel) => saveJob({ ...job, channel: channel || '' });
 export const logFollowUp = (job, opts) => db.put('events', followUpSentEvent(job, opts));

@@ -1,6 +1,17 @@
 # Current implementation and release state
 
-Updated 4 December 2026. Source: **0.23.0**. Last verified frontend: **0.19.0**.
+Updated 4 December 2026. Source: **0.24.0**. Last verified frontend: **0.19.0**.
+
+## Suggestion review and screening readiness (0.24.0)
+
+- **Review suggestions** (job → Preview): every change in a tailored draft is a card labelled *From your CV*, *Check this* or *New detail — your call*, with a word diff, the AI's reason and any "Verify:" question. Accept, edit (re-checked live against the source) or keep the original, per change. Decisions are stored on the run (`decisions`, `originalResult`) and applied to a copy, so each is reversible; the Master CV never changes.
+- Export (Preview and Inbox download) is blocked while any *New detail* is undecided. Accepting one requires ticking "true and I can explain it in an interview". Batch accept is offered only for *Check this* items. Accepted or edited items are recorded in `result.user_confirmed` and treated as the user's own statements by the guardrails.
+- Policy change: in enhance mode a new number is now a decision for the user (`report.confirmations`) instead of an automatic hard failure, and is not "repaired" away. Strict tailor mode still hard-fails new numbers unless the user accepts that change.
+- New prompt `enhance_v4` (v3 frozen): may propose implied tools and responsibilities and hedged scope estimates, each with a "Verify:" question; never achievements, employers, titles, dates or credentials.
+- Stock-phrase ("spearheaded", "results-driven"…) and placeholder flags; a **Defend your CV** list of likely interview questions for every non-trivial change.
+- Job red flags on Discover cards and job pages: UAE scam patterns (fees, visit-visa work, banking details, WhatsApp/Telegram-only, free-email recruiters, guaranteed jobs), "UAE nationals only" / Nafis roles, Arabic required but not in your CV, postings under 48 hours (apply today) and over 30 days old.
+- **Application answers** (job → ATS): one saved set of knockout answers (visa, notice, location, salary, languages, licence, certifications), prefilled from the CV, matched to the posting's screening lines, with contradictions against the CV flagged. Stored locally.
+- Node harness 177/177. Browser acceptance not performed here (local server could not start); `tests/warm-ui.html?view=review` renders the review cards with fictional data.
 
 ## Warm channels (0.23.0)
 
@@ -43,7 +54,7 @@ Settings menu groups Master CV, app settings and sign-out. Mobile navigation occ
 
 ## Verification
 
-The Node harness reports 163/163 and the cloud/review/status/exclusion Node suite reports 25/25. Some historical harness cases require a browser and return early under Node; a Node pass does not establish browser/IndexedDB visual acceptance. Runtime packaging checks syntax, imports, offline paths and ZIP integrity.
+The Node harness reports 177/177 and the cloud/review/status/exclusion Node suite reports 25/25. Some historical harness cases require a browser and return early under Node; a Node pass does not establish browser/IndexedDB visual acceptance. Runtime packaging checks syntax, imports, offline paths and ZIP integrity.
 
 ## Remaining release acceptance
 

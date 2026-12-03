@@ -1,3 +1,4 @@
+import { reviewState } from '../guardrails/suggestions.js';
 import { useState, useRef } from 'preact/hooks';
 import { html, Chip, ScoreBar, Note, Field, toast, download } from './components.js';
 import { addJob, activeProvider, runAutomatic, setStatus, artifactName, db, hasConfiguredProvider } from './store.js';
@@ -75,6 +76,7 @@ export function Inbox({ jobs, cv, settings, refresh, navigate, initialPayload })
       const run = await db.get('tailorRuns', j.bestRunId);
       if (!run) throw new Error('That tailored version is no longer available — open the job and re-run.');
       if (run.result?.tailoringMode === 'enhance' && (!run.accepted || (!run.report.passed && !run.overridden))) throw new Error('Review and approve this enhanced draft in Preview before downloading.');
+      if (reviewState(run, cv).pendingClaims.length) throw new Error('This draft adds new details that need your decision. Open the job → Preview → Review suggestions.');
       const model = buildRenderModel(cv, run.result, { includeCover: run.includeCover, jobMeta: { company: j.company, title: j.title } });
       download(artifactName(cv, j, settings, 'pdf'), await buildPdfBlob({ ...model, cover: null }), 'application/pdf');
     } catch (err) { toast(err.message, 'bad'); } finally { setDownloadingId(null); }
