@@ -309,11 +309,11 @@ details > summary { cursor:pointer; }
 .discover-swipe .review-status { flex:none; min-height:28px; padding:2px 0; gap:6px; max-height:70px; overflow:auto; }
 .discover-swipe .swipe-stage { flex:1; min-height:0; width:100%; max-width:600px; margin:0 auto; display:flex; flex-direction:column; }
 .discover-swipe .swipe-count { flex:none; margin:0 0 4px; font-size:11px; }
-.discover-swipe .swipe-wrap { flex:1; min-height:0; display:flex; flex-direction:column; padding:0 5px; }
+.discover-swipe .swipe-wrap { flex:1; min-height:0; display:flex; flex-direction:column; padding:0 5px; overflow-x:clip; }
 .discover-swipe .swipe-card { flex:1; min-height:0; display:flex; flex-direction:column; padding:14px; border-radius:18px; }
 .discover-swipe .swipe-card-top { flex:none; margin-bottom:8px; }
 .discover-swipe .company-mark { width:32px; height:32px; border-radius:9px; font-size:13px; }
-.swipe-card-content { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding-right:4px; }
+.swipe-card-content { min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; -webkit-user-select:none; scrollbar-width:thin; padding-right:4px; }
 .discover-swipe .swipe-card h2 { font-size:clamp(20px,2.3vw,26px); line-height:1.15; overflow-wrap:anywhere; }
 .discover-swipe .swipe-card .eyebrow { margin-bottom:4px; }
 .discover-swipe .swipe-card p { margin:6px 0; }

@@ -62,14 +62,37 @@ function FlagChips({ job, cv }) {
 }
 
 function SwipeCard({row,disabled,onDecide,cv}) {
-  const [offset,setOffset] = useState(0); const start = useRef(null);
+  const [offset,setOffset] = useState(0), [dragging,setDragging] = useState(false), [leaving,setLeaving] = useState(0);
+  const start = useRef(null);
   const job=row.job;
-  const down=e=> { if(disabled || e.button!==0 || e.target.closest('a,button,summary,details')) return; start.current={x:e.clientX,y:e.clientY,width:e.currentTarget.clientWidth}; e.currentTarget.setPointerCapture(e.pointerId); };
-  const move=e=> { if(start.current) { const dx=e.clientX-start.current.x,dy=e.clientY-start.current.y; setOffset(Math.abs(dx)>Math.abs(dy)*1.4 ? dx : 0); } };
-  const up=e=> { const origin=start.current; start.current=null; setOffset(0); if(origin && !disabled) { const d=swipeDirection(e.clientX-origin.x,e.clientY-origin.y,origin.width); if(d) onDecide(d); } };
-  const cancel=()=>{start.current=null;setOffset(0);};
-  return html`<div class="swipe-wrap"><article class="swipe-card" aria-label=${job.title+' at '+job.company} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${cancel} onLostPointerCapture=${cancel} style=${{transform:`translateX(${Math.max(-150,Math.min(150,offset))}px) rotate(${offset/30}deg)`}}>
-    ${Math.abs(offset)>35 ? html`<div class=${'swipe-stamp '+(offset>0?'keep':'pass')}>${offset>0 ? 'SELECT' : 'ARCHIVE'}</div>` : null}
+  // Fly the card off screen, then record the decision; bring it back if saving fails.
+  const decide=d=>{ if(leaving || disabled) return; setLeaving(d==='keep' ? 1 : -1); setTimeout(()=>Promise.resolve(onDecide(d)).finally(()=>{ setLeaving(0); setOffset(0); }),180); };
+  const down=e=> {
+    if(disabled || leaving || (e.pointerType==='mouse' && e.button!==0) || e.target.closest('a,button,summary,input,textarea' + (e.pointerType==='mouse' ? ',details' : ''))) return;
+    start.current={x:e.clientX,y:e.clientY,t:e.timeStamp,width:e.currentTarget.clientWidth,axis:null,id:e.pointerId};
+  };
+  const move=e=> {
+    const s=start.current; if(!s || e.pointerId!==s.id) return;
+    const dx=e.clientX-s.x, dy=e.clientY-s.y;
+    if(!s.axis) {
+      if(Math.hypot(dx,dy)<8) return;
+      // Lock to one axis: vertical scrolls the card, horizontal drags it.
+      s.axis=Math.abs(dx)>Math.abs(dy) ? 'x' : 'y';
+      if(s.axis==='y') { start.current=null; return; }
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+      setDragging(true);
+    }
+    setOffset(dx);
+  };
+  const end=(e,commit)=> {
+    const s=start.current; start.current=null; setDragging(false);
+    if(!s || s.axis!=='x') return;
+    const d=commit ? swipeDirection(e.clientX-s.x,e.clientY-s.y,s.width,e.timeStamp-s.t) : null;
+    if(d) decide(d); else setOffset(0);
+  };
+  const x=leaving ? leaving*(window.innerWidth+200) : offset;
+  return html`<div class="swipe-wrap"><article class="swipe-card" aria-label=${job.title+' at '+job.company} onPointerDown=${down} onPointerMove=${move} onPointerUp=${e=>end(e,true)} onPointerCancel=${e=>end(e,false)} style=${{transform:`translateX(${x}px) rotate(${x/25}deg)`,transition:dragging ? 'none' : 'transform .18s ease-out'}}>
+    ${Math.abs(x)>35 ? html`<div class=${'swipe-stamp '+(x>0?'keep':'pass')} style=${{opacity:Math.min(1,Math.abs(x)/100)}}>${x>0 ? 'SELECT' : 'ARCHIVE'}</div>` : null}
     <div class="swipe-card-top"><div class="company-mark">${(job.company || 'J').slice(0,2).toUpperCase()}</div><span class="chip good">Daily match</span></div>
     <div class="swipe-card-content" tabindex="0" role="region" aria-label="Job information"><p class="eyebrow">${job.company}</p><h2>${job.title}</h2><p class="muted">${job.location}</p>
     <p class="small muted">${job.postedAt ? 'Posted '+date(job.postedAt) : job.postingAgeText || 'Posting date unknown'}</p>
@@ -79,5 +102,5 @@ function SwipeCard({row,disabled,onDecide,cv}) {
       ${(job.links || []).filter(l=>safeUrl(l.url)).map(l=>html`<p><a href=${safeUrl(l.url)} target="_blank" rel="noopener noreferrer">${l.label || 'Application link'} ↗</a></p>`)}</details>
     ${safeUrl(job.sourceUrl) ? html`<a class="small original-link" href=${safeUrl(job.sourceUrl)} target="_blank" rel="noopener noreferrer">Open original posting ↗</a>` : null}
     </div>
-  </article><div class="swipe-actions"><button class="swipe-pass" disabled=${disabled} onClick=${()=>onDecide('pass')} aria-label="Archive this job"><b>×</b><span>Archive</span></button><button class="swipe-keep" disabled=${disabled} onClick=${()=>onDecide('keep')} aria-label="Select this job for review"><b>♡</b><span>Select</span></button></div></div>`;
+  </article><div class="swipe-actions"><button class="swipe-pass" disabled=${disabled} onClick=${()=>decide('pass')} aria-label="Archive this job"><b>×</b><span>Archive</span></button><button class="swipe-keep" disabled=${disabled} onClick=${()=>decide('keep')} aria-label="Select this job for review"><b>♡</b><span>Select</span></button></div></div>`;
 }

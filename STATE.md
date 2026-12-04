@@ -1,8 +1,14 @@
 # Current implementation and release state
 
-Updated 4 December 2026. Source: **0.26.1** (PR open, not deployed; 0.26.0 is live). Last verified frontend: **0.19.0**.
+Updated 4 December 2026. Source: **0.26.2** (PR open, not deployed; 0.26.1 is live). Last verified frontend: **0.19.0**.
 
-## Cover letter from Preview (0.26.1, PR open)
+## Mobile swipe (0.26.2, PR open)
+
+- Discover swipe works on phones and the PWA: the scrollable card body now has `touch-action: pan-y` (before, the browser cancelled horizontal drags that started there, which is most of the card). Gestures lock to one axis after 8px, so vertical scrolling never moves the card. A quick flick (40px+ at 0.5px/ms) counts as well as a long drag. The card flies off before the next one appears, and the buttons animate the same way.
+- Directions unchanged and the same as Tinder: right = Select, left = Archive.
+- `tests/swipe-ui.html` renders Discover with fictional matches, no sign-in. Checked at 375x812 with mouse drag, simulated touch flick, a slow short drag (snaps back) and the buttons. Not tested on a real phone.
+
+## Cover letter from Preview (0.26.1, live)
 
 - Preview tab has a **Generate cover letter…** panel (Regenerate… when the run already has one), hidden until clicked. It reuses the Tailor interface (run type, provider/model picker, API run or copy-prompt/paste-reply) with the cover letter always on and no job-description column. The result saves as a new run and Preview switches to it; earlier runs stay in the run picker.
 - Node harness 190/190.

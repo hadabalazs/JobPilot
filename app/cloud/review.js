@@ -1,7 +1,11 @@
 import { canonicalJobUrl } from '../intake/jobUrl.js';
 export const decisionNames = ['unseen','keep','pass'];
-export function swipeDirection(dx, dy, width = 360) {
-  return Math.abs(dx) >= Math.min(100, width * 0.25) && Math.abs(dx) > Math.abs(dy) * 1.4 ? (dx > 0 ? 'keep' : 'pass') : null;
+/** Right = keep (select), left = pass (archive), as on Tinder. A long drag or a quick flick both count. */
+export function swipeDirection(dx, dy, width = 360, ms = Infinity) {
+  if (Math.abs(dx) <= Math.abs(dy) * 1.4) return null;
+  const far = Math.abs(dx) >= Math.min(100, width * 0.25);
+  const flick = Math.abs(dx) >= 40 && Math.abs(dx) / Math.max(ms, 1) >= 0.5;
+  return far || flick ? (dx > 0 ? 'keep' : 'pass') : null;
 }
 export function matchingJob(job, existing) {
   const role = j => [j.company,j.title,j.location].map(s => String(s || '').toLowerCase().replace(/\s+/g,' ').trim()).join('|');
