@@ -15,7 +15,6 @@ import { parseConnectionsCsv, mergeContacts } from '../network/contacts.js';
 import { followUpSentEvent, outreachSentEvent } from '../tracker/followUp.js';
 import { buildOutreachPrompt, parseOutreachResponse } from '../network/outreach.js';
 import { decide, reviewState } from '../guardrails/suggestions.js';
-import { DEFAULT_FILTERS, fetchJobDetail, toImportInput } from '../discovery/watchlist.js';
 import * as batchPrompt from '../prompts/batch_v3.js';
 import { extractJSON } from '../providers/parse.js';
 import { mergeUsage } from '../providers/tailorRun.js';
@@ -64,20 +63,6 @@ export async function saveReviewDecision({ run, job, cv, settings, itemId, decis
   else if (current.bestRunId === next.id && !next.report.passed && !next.overridden) await saveJob({ ...current, bestRunId: null });
   await recalibrateJobFit(await loadJob(job.id) || current, cv);
   return next;
-}
-/** Employer watchlist state: employers, title/location filters, last results and what you added or dismissed. */
-export const loadWatchlist = async () => { const w = await db.getMeta('watchlist', null); return { employers: [], results: [], seen: {}, lastCheckedAt: '', ...(w || {}), filters: { ...DEFAULT_FILTERS, ...(w?.filters || {}) } }; };
-export const saveWatchlist = w => db.setMeta('watchlist', w);
-/** Add one watchlist job to the Inbox through the normal validated, de-duplicated import path. Never tailors or applies. */
-export async function addWatchlistJob(match, cv) {
-  const full = await fetchJobDetail(match);
-  const preview = prepareJobImport({ jobs: [toImportInput(full)] }, await loadJobs());
-  const row = preview.rows[0];
-  if (row.duplicate) return { added: false, reason: 'Already in your jobs' };
-  if (row.errors.length) throw new Error(row.errors.join('; '));
-  const job = { ...createJobRecord({ ...row.input, source: 'watchlist' }, cv), channel: 'career_site' };
-  await db.addJobs([job]);
-  return { added: true, job };
 }
 export const setJobChannel = (job, channel) => saveJob({ ...job, channel: channel || '' });
 export const logFollowUp = (job, opts) => db.put('events', followUpSentEvent(job, opts));
