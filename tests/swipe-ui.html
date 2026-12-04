@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Swipe UI check</title>
+<script type="importmap">{ "imports": { "preact": "../vendor/preact.module.js", "preact/hooks": "../vendor/preact-hooks.module.js", "htm": "../vendor/htm.module.js" } }</script>
+<link rel="stylesheet" href="../app/styles.css"><style>html,body,#app{height:100dvh;margin:0}</style></head><body><div id="app"></div>
+<script type="module">
+// Local swipe check without sign-in: fictional daily matches, decisions kept in memory only.
+import { render } from 'preact';
+import { useState } from 'preact/hooks';
+import { html } from '../app/ui/components.js';
+import { Discover } from '../app/ui/Discover.js';
+const long = 'We are hiring a Delivery Manager to lead several Scrum teams, run release planning and report delivery metrics. '.repeat(12);
+const jobs = ['Senior Delivery Manager', 'Technical Program Manager', 'Agile Delivery Lead', 'Programme Manager'].map((title, i) => ({ id: 'r' + i, decision: 'unseen', updatedAt: '', job: { title, company: 'Example Co ' + i, location: 'Dubai', postedAt: new Date().toISOString(), notes: 'Fictional role for a swipe check.', raw: long, sourceUrl: 'https://example.com/job/' + i } }));
+window.decisions = [];
+function App() {
+  const [feed, setFeed] = useState({ jobs });
+  const decide = async (row, decision) => { window.decisions.push([row.job.title, decision]); setFeed(f => ({ jobs: f.jobs.map(j => j.id === row.id ? { ...j, decision } : j) })); };
+  return html`<main><${Discover} queue=${{ feed, loading: false, saving: false, error: '', message: '', undo: null, reload() {}, decide }} view="discover" jobs=${[]} cv=${null} refresh=${() => {}} navigate=${() => {}} /></main>`;
+}
+render(html`<${App} />`, document.getElementById('app'));
+</script></body></html>

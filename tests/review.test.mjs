@@ -7,6 +7,7 @@ test('swipes distinguish deliberate horizontal movement from taps and vertical s
   assert.equal(swipeDirection(100,12),'keep'); assert.equal(swipeDirection(-100,2),'pass');
   assert.equal(swipeDirection(20,1),null); assert.equal(swipeDirection(100,110),null);
   assert.equal(swipeDirection(81,0,320),'keep');
+  assert.equal(swipeDirection(-50,5,375,80),'pass'); assert.equal(swipeDirection(50,5,375,400),null); assert.equal(swipeDirection(30,0,375,20),null);
 });
 test('review reuses existing jobs including archived/applied links without overwriting them',()=>{
   const local={...row.job,id:'existing',status:'applied',archived:1,sourceUrl:'https://ae.linkedin.com/jobs/view/delivery-lead-1234567890?trackingId=test'};
