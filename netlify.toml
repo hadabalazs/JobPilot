@@ -1,5 +1,5 @@
 [build]
-  command = "node scripts/build.mjs dist"
+  command = "rm -rf dist && node scripts/build.mjs dist"
   publish = "dist/site"
 
 [build.environment]
