@@ -1,8 +1,13 @@
 # Current implementation and release state
 
-Updated 4 December 2026. Source: **0.26.0** (merged, not deployed). Last verified frontend: **0.19.0**.
+Updated 4 December 2026. Source: **0.26.1** (PR open, not deployed; 0.26.0 is live). Last verified frontend: **0.19.0**.
 
-## Employer watchlist (0.26.0, not deployed)
+## Cover letter from Preview (0.26.1, PR open)
+
+- Preview tab has a **Generate cover letter…** panel (Regenerate… when the run already has one), hidden until clicked. It reuses the Tailor interface (run type, provider/model picker, API run or copy-prompt/paste-reply) with the cover letter always on and no job-description column. The result saves as a new run and Preview switches to it; earlier runs stay in the run picker.
+- Node harness 190/190.
+
+## Employer watchlist (0.26.0, live)
 
 - New **Watchlist** page (`#/watchlist`): watch employers' own public job feeds on Greenhouse, Lever and SmartRecruiters, read from the browser (key-less, CORS-open APIs; no scraping, no login, no JobPilot server). Add employers by careers link or from 10 suggested employers verified on 4 Dec 2026 to have UAE roles.
 - Roles in the watched locations are listed; those matching the title filters come first ("Matching your titles"), the rest under "All roles in your locations". Red-flag chips reuse `jobRedFlags`. Add to Inbox goes through the normal `prepareJobImport` validation and de-duplication (source `watchlist`, channel `career_site`); SmartRecruiters descriptions are fetched only when added. Dismiss/Undo per role. Auto-check when the last check is older than 12 hours. Editable title/exclude/location filters. Accenture and Halian always excluded. Never tailors or applies.

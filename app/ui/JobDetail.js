@@ -60,17 +60,18 @@ export function JobDetail({ id, jobs, cv, settings, refresh, navigate, initialTa
     ${tab === 'Job brief' ? html`<${JobBrief} key=${job.id} job=${job} cv=${cv} onSave=${refresh} />` : null}
     ${tab === 'Improve CV' ? html`<${ImproveCvPanel} job=${job} cv=${cv} settings=${settings} runs=${runs} onRunSaved=${async () => { await refresh(); await reload(); }} />` : null}
     ${tab === 'Changes' ? html`<${Changes} cv=${cv} runs=${runs} /> ` : null}
-    ${tab === 'Preview' ? html`<${Preview} job=${job} cv=${cv} settings=${settings} runs=${runs} css=${printCss} onChange=${reload} />` : null}
+    ${tab === 'Preview' ? html`<${Preview} job=${job} cv=${cv} settings=${settings} runs=${runs} css=${printCss} onChange=${reload} onRunSaved=${async () => { await refresh(); await reload(); }} />` : null}
     ${tab === 'Timeline' ? html`<ul class="timeline">${events.length ? events.map(e => html`<li key=${e.id}><time>${fmtDateTime(e.at)}</time><span>${eventLabel(e)}${e.payload?.note ? ` — ${e.payload.note}` : ''}</span></li>`) : html`<li class="muted">No events yet.</li>`}</ul>` : null}
     ${tab === 'Outreach' ? html`<${OutreachPanel} key=${job.id} job=${job} cv=${cv} settings=${settings} events=${events} navigate=${navigate} onChange=${async () => { await refresh(); await reload(); }} />` : null}
     ${tab === 'Notes & links' ? html`<${NotesAndLinks} job=${job} onSave=${refresh} />` : null}`;
 }
 
-function TailorPanel({ job, cv, settings, runs, onSaved }) {
-  const [mode, setMode] = useState('tailor');
+/** coverOnly: the compact copy shown in Preview — always asks for a cover letter, no job-description column. */
+function TailorPanel({ job, cv, settings, runs, onSaved, coverOnly = false, initialMode = 'tailor' }) {
+  const [mode, setMode] = useState(initialMode);
   const [providerId, setProviderId] = useState(settings.activeProviderId);
   const [modelId, setModelId] = useState('');
-  const [includeCover, setIncludeCover] = useState(false);
+  const [includeCover, setIncludeCover] = useState(coverOnly);
   const [pasted, setPasted] = useState('');
   const [busy, setBusy] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
@@ -117,10 +118,10 @@ function TailorPanel({ job, cv, settings, runs, onSaved }) {
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   }, [prepared]);
   if (!cv) return html`<${Note} kind="warn">Import your master CV before tailoring.<//>`;
-  return html`<div class="split">
+  return html`<div class=${coverOnly ? '' : 'split'}>
     <div class="stack">
-      <div class="panel"><div class="body stack"><label for="tailoring-mode"><b>Run type</b></label><select id="tailoring-mode" disabled=${busy || !!pasted.trim()} value=${mode} onChange=${e => setMode(e.target.value)}><option value="tailor">Tailor — evidence-only CV</option><option value="enhance">Tailor & improve — CV plus review ideas</option></select><div class="small muted">${mode === 'enhance' ? 'Creates a stronger job-specific draft, then generates Safe, Verify and Build ideas. Safe, CV-backed rewrites are added automatically to this job’s CV; Verify ideas remain highlighted for your approval. Build ideas are plans only and never become CV claims.' : 'Creates a job-specific CV by selecting and rewording existing evidence. It does not change your Master CV or create improvement ideas.'}</div></div></div>
-      ${latest && !pasted ? html`<${RunDone} run=${latest} cv=${cv} onNewRun=${() => taRef.current?.focus()} />` : html`
+      <div class="panel"><div class="body stack"><label for=${coverOnly ? 'cover-mode' : 'tailoring-mode'}><b>Run type</b></label><select id=${coverOnly ? 'cover-mode' : 'tailoring-mode'} disabled=${busy || !!pasted.trim()} value=${mode} onChange=${e => setMode(e.target.value)}><option value="tailor">Tailor — evidence-only CV</option><option value="enhance">Tailor & improve — CV plus review ideas</option></select><div class="small muted">${mode === 'enhance' ? 'Creates a stronger job-specific draft, then generates Safe, Verify and Build ideas. Safe, CV-backed rewrites are added automatically to this job’s CV; Verify ideas remain highlighted for your approval. Build ideas are plans only and never become CV claims.' : 'Creates a job-specific CV by selecting and rewording existing evidence. It does not change your Master CV or create improvement ideas.'}</div></div></div>
+      ${latest && !pasted && !coverOnly ? html`<${RunDone} run=${latest} cv=${cv} onNewRun=${() => taRef.current?.focus()} />` : html`
       <div class="steps">
         <div class="step done"><b>1 · Copy prompt</b>${req.sliceInfo.bullets} bullets · ~${req.sliceInfo.estTokens} tokens</div>
         <div class="step ${pasted ? 'done' : ''}"><b>2 · Paste into your AI chat</b>Free tier is fine. Copy the JSON reply.</div>
@@ -130,7 +131,7 @@ function TailorPanel({ job, cv, settings, runs, onSaved }) {
         <${RunModelPicker} settings=${settings} providerId=${providerId} modelId=${modelId} busy=${busy || !!pasted.trim()} onProviderChange=${setProviderId} onModelChange=${setModelId} />
         <button class="btn primary" onClick=${copyPrompt}>Copy prompt <kbd>c</kbd></button>
         <button class="btn" onClick=${() => setShowPrompt(s => !s)}>${showPrompt ? 'Hide' : 'Show'} prompt</button>
-        <label class="btn ghost"><input type="checkbox" checked=${includeCover} onChange=${e => setIncludeCover(e.target.checked)} /> Generate cover letter</label>
+        ${coverOnly ? null : html`<label class="btn ghost"><input type="checkbox" checked=${includeCover} onChange=${e => setIncludeCover(e.target.checked)} /> Generate cover letter</label>`}
         ${provider.kind !== 'manual' ? html`<button class="btn" disabled=${busy} onClick=${auto}>${busy ? 'Running…' : `${mode === 'enhance' ? 'Tailor & improve' : 'Tailor'} with ${provider.name}`}</button>` : null}
       </div>
       ${busy && progress ? html`<${RunProgress} progress=${progress} elapsed=${elapsed} provider=${provider} onCancel=${() => abortRef.current?.abort()} />` : null}
@@ -143,10 +144,10 @@ function TailorPanel({ job, cv, settings, runs, onSaved }) {
           ${!ingest.report.passed || ingest.report.warnings.length ? html`<button class="btn" onClick=${async () => (await copyText(feedbackPrompt(ingest.report))) && toast('Correction prompt copied — paste it as a follow-up in the same chat')}>Copy correction prompt</button>` : null}
         </div>` : null}
     </div>
-    <div class="stack">
+    ${coverOnly ? null : html`<div class="stack">
       <h3>Job description</h3>
       <div class="jd">${job.jdClean}</div>
-    </div>
+    </div>`}
   </div>`;
 }
 
@@ -190,7 +191,7 @@ function FitPanel({ job, run, cv }) {
     </div></div>`;
 }
 
-function Preview({ job, cv, settings, runs, css, onChange }) {
+function Preview({ job, cv, settings, runs, css, onChange, onRunSaved }) {
   const [runId, setRunId] = useState(runs[0]?.id);
   const run = runs.find(r => r.id === runId) || runs[0];
   const [accepted, setAccepted] = useState(false);
@@ -198,6 +199,7 @@ function Preview({ job, cv, settings, runs, css, onChange }) {
   const [confirming, setConfirming] = useState(false);
   const [highlight, setHighlight] = useState(true);
   const [showWhy, setShowWhy] = useState(true);
+  const [coverOpen, setCoverOpen] = useState(false);
   const frameRef = useRef(null);
   useEffect(() => { setAccepted(false); setOverridden(false); setConfirming(false); }, [run?.id]);
   if (!run) return html`<${Note}>Nothing to preview yet — save a tailoring run first.<//>`;
@@ -265,7 +267,12 @@ function Preview({ job, cv, settings, runs, css, onChange }) {
         <button class="btn primary" disabled=${blocked} onClick=${async () => { try { download(coverPdfName, await buildCoverLetterPdfBlob(model), 'application/pdf'); toast('Clean cover letter PDF downloaded'); } catch (e) { toast(e.message, 'bad'); } }}>Download cover letter PDF</button>
         <span class="muted small">${coverPdfName}</span>
       </div>
-    </div></div>` : html`<${Note}>Want a cover letter too? In <b>Tailor</b>, select <b>Generate cover letter</b>, then run or paste a new AI response.<//>`}
+    </div></div>` : null}
+    <div class="panel"><div class="head"><h2>${model.cover ? 'New cover letter' : 'Generate cover letter'}</h2><button class="btn ${coverOpen ? 'ghost' : ''} sm" aria-expanded=${coverOpen} onClick=${() => setCoverOpen(o => !o)}>${coverOpen ? 'Hide' : model.cover ? 'Regenerate…' : 'Generate cover letter…'}</button></div>
+      ${coverOpen ? html`<div class="body stack">
+        <div class="muted small">Runs tailoring again with a cover letter, using your API provider or copy-paste with any AI chat. It saves as a new run; this one stays in the run list above.</div>
+        <${TailorPanel} job=${job} cv=${cv} settings=${settings} runs=${runs} coverOnly initialMode=${enhanced ? 'enhance' : 'tailor'} onSaved=${async () => { await onRunSaved(); setRunId(undefined); setCoverOpen(false); }} />
+      </div>` : null}</div>
     ${highlight ? html`<div class="muted small">${cs.rewrittenIds.size} bullet${cs.rewrittenIds.size === 1 ? '' : 's'} reworded for this job — shaded below${showWhy ? ', each with a one-line note on why' : ''}. Both are screen-only and never appear in the PDF.</div>` : null}
     ${!run.report.passed && !failOverridden ? html`<${Note} kind="bad">
       <b>Export blocked — ${run.report.hardFailures.length} thing${run.report.hardFailures.length === 1 ? '' : 's'} could not be traced back to your master CV:</b>
