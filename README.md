@@ -20,7 +20,7 @@ Status recorded **11 October 2026**:
 | Mobile and cross-device acceptance | Pending; browser verification was blocked | Test sign-in, swiping, undo and search requests on real devices |
 
 
-The production site was last verified on **v0.19.0 on 10 October 2026**. Three researched recommendations were published through the API and the owner confirmed all three appeared. The repository includes the **v0.21.0 login, swipe and search-controls release candidate**. Its backend is deployed and its automated checks pass; frontend deployment and an authenticated browser/mobile acceptance test remain outstanding. Do not assume pushing this repository deploys the existing Netlify site: Git integration has not been connected or verified.
+The production site was last verified on **v0.19.0 on 10 October 2026**. Three researched recommendations were published through the API and the owner confirmed all three appeared. The repository includes the **v0.21.0 login, swipe and search-controls release candidate**. Its backend is deployed and its automated checks pass; frontend deployment and an authenticated browser/mobile acceptance test remain outstanding. **The `jobpilotgcc` Netlify site is Git-connected (confirmed 4 Dec 2026): every merge to `main` deploys production automatically, and every pull request gets a deploy preview at `https://deploy-preview-<PR>--jobpilotgcc.netlify.app`.** Do not merge to `main` anything that is not meant to go live.
 
 Email/password login is enabled for an existing account with explicit JobPilot membership. Email-link login is deliberately disabled until its redirect and email flow are configured and tested. Do not change the shared Supabase project's main Site URL to fix this.
 
@@ -124,8 +124,8 @@ Read [DAILY-INBOX.md](DAILY-INBOX.md) for the package contract, private config s
 
 1. Run all checks and inspect the runtime-only ZIP.
 2. Bump `APP_VERSION` in `app/config.js` and `CACHE_NAME` in `sw.js` together. Add new runtime modules to `SHELL`.
-3. Upload the ZIP to the **existing `jobpilotgcc` Netlify project**. Do not create a replacement site: browser data is bound to the original origin.
-4. If Git deployment is connected later, `netlify.toml` builds with Node 24 and publishes `dist/site`. Confirm the selected repository and existing site before linking.
+3. Open a pull request and review its deploy preview (`https://deploy-preview-<PR>--jobpilotgcc.netlify.app`). Previews are a different origin, so they start without your local CVs or jobs.
+4. Merging to `main` deploys the **existing `jobpilotgcc` Netlify project** (`netlify.toml`: Node 24, clean `dist`, publishes `dist/site`). Do not create a replacement site: browser data is bound to the original origin. Manual ZIP upload remains a fallback.
 5. Reload, verify the displayed release, sign in, test right/left/undo and a second device, then update [STATE.md](STATE.md) with actual production evidence.
 6. To roll back UI, restore the prior Netlify deployment. Do not drop database tables or erase IndexedDB as a rollback step.
 

@@ -2,6 +2,10 @@
 
 Updated 4 December 2026. Source: **0.25.0**. Last verified frontend: **0.19.0**.
 
+## Deployment correction (4 Dec 2026)
+
+- Netlify is Git-connected: merges of 0.23.0–0.26.0 to `main` each deployed production automatically. The employer watchlist (0.26.0) went live by mistake; its revert failed to deploy because Netlify restores a cached `dist/` and `build.mjs` refuses to overwrite a same-version ZIP. The build command now clears `dist` first, so merging this fix redeploys `main` (0.25.0). The watchlist is open for review as PR #8.
+
 ## Qualification check and stricter enhancement (0.25.0)
 
 - **Basic qualifications** panel (job → ATS): each required and preferred line of the posting is matched to the strongest evidence in the Master CV (bullets, competencies, skills, credentials, tailoring context), with years of experience computed from role dates (overlaps counted once, side projects excluded). Flags evidence that exists in the Master CV but is left out of the selected CV version, credentials you do not hold (an "or" list is met by any one; a higher degree counts as partial), and shows whether all basic qualifications are evidenced.
